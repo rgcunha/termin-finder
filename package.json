@@ -3,6 +3,7 @@
   "version": "0.0.1",
   "description": "Termin Finder",
   "main": "src/index.ts",
+  "packageManager": "bun@1.4.2",
   "scripts": {
     "format": "biome check --write .",
     "lint": "tsc --noEmit && biome check --error-on-warnings .",
