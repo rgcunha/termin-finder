@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { type Context, Telegraf } from "telegraf";
+import { logger } from "./logger";
 import { userService } from "./user";
 
 const token = process.env.TELEGRAM_BOT_TOKEN as string;
@@ -15,16 +16,23 @@ function createSecretPath() {
 const secretPath = createSecretPath();
 const bot = new Telegraf<Context>(token);
 
-bot.telegram.setWebhook(`${process.env.URL}/api/hooks/${secretPath}`);
+// Points Telegram at this app's webhook. Only the web process calls it.
+function registerWebhook(): Promise<true> {
+  return bot.telegram.setWebhook(`${process.env.URL}/api/hooks/${secretPath}`);
+}
 
 async function broadcast(msg: string): Promise<void> {
   const users = await userService.getUsers();
-  users.forEach((user) => {
-    bot.telegram.sendMessage(user.chatId, msg, {
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-    });
-  });
+  const results = await Promise.allSettled(
+    users.map((user) =>
+      bot.telegram.sendMessage(user.chatId, msg, {
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+      })
+    )
+  );
+  const failed = results.filter((result) => result.status === "rejected").length;
+  if (failed > 0) logger.warn(`Message failed for ${failed} of ${users.length} subscribers`);
 }
 
 function subscribeNotifications(ctx: Context) {
@@ -46,4 +54,4 @@ bot.start(subscribeNotifications);
 bot.command("start", subscribeNotifications);
 bot.command("stop", unsubscribeNotifications);
 
-export { bot, broadcast, secretPath };
+export { bot, broadcast, registerWebhook, secretPath };
