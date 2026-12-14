@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "removeComments": true
-  },
-  "include": ["src/**/*.ts", "typings/**/*.d.ts"],
-  "exclude": ["node_modules", "src/**/__tests__/**.*"]
-}

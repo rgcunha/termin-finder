@@ -1,6 +1,6 @@
-import crypto from "crypto";
-import { Context, Telegraf } from "telegraf";
-import { userService } from "./services/user";
+import crypto from "node:crypto";
+import { type Context, Telegraf } from "telegraf";
+import { userService } from "./user";
 
 const token = process.env.TELEGRAM_BOT_TOKEN as string;
 
@@ -22,7 +22,7 @@ async function broadcast(msg: string): Promise<void> {
   users.forEach((user) => {
     bot.telegram.sendMessage(user.chatId, msg, {
       parse_mode: "HTML",
-      disable_web_page_preview: true,
+      link_preview_options: { is_disabled: true },
     });
   });
 }
@@ -46,4 +46,4 @@ bot.start(subscribeNotifications);
 bot.command("start", subscribeNotifications);
 bot.command("stop", unsubscribeNotifications);
 
-export { broadcast, bot, secretPath };
+export { bot, broadcast, secretPath };

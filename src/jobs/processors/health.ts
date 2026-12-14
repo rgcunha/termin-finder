@@ -1,5 +1,5 @@
 import axios from "axios";
-import Queue from "bull";
+import type Queue from "bull";
 import { logger } from "../../services/logger";
 
 export interface IHealthCheckProcessor {
@@ -12,7 +12,8 @@ function createHealthCheckProcessor(): IHealthCheckProcessor {
     try {
       await axios.get(url);
     } catch (err) {
-      logger.error(`Error processing job ${job.id}`, err);
+      const error = err instanceof Error ? err.message : String(err);
+      logger.error(`Error processing job ${job.id}`, { error });
       throw err;
     }
   }

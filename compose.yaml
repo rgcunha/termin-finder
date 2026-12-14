@@ -1,0 +1,51 @@
+# Runs the bot with a local Redis and a public tunnel for Telegram's webhook.
+# Start: docker compose up --build
+services:
+  app:
+    build: .
+    image: termin-finder
+    env_file: .env
+    environment:
+      PORT: "3001"
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Gives the app the public HTTPS address in URL. The subdomain must match URL in .env.
+  tunnel:
+    image: termin-finder
+    command:
+      [
+        "bunx",
+        "lt",
+        "--port",
+        "3001",
+        "--local-host",
+        "app",
+        "--subdomain",
+        "rgcunha-termin-finder",
+      ]
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  redis-data:

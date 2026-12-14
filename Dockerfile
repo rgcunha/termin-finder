@@ -1,10 +1,10 @@
-FROM node:14.15.4-alpine
+FROM oven/bun:1-alpine
 ENV NODE_ENV=production
 ENV PORT=80
 
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm install --production
-COPY ./dist .
+COPY package.json bun.lock ./
+RUN bun install --production --frozen-lockfile --ignore-scripts
+COPY ./src ./src
 EXPOSE 80
-CMD ["node", "--require", "dotenv/config", "--require", "source-map-support/register", "index.js"]
+CMD ["bun", "src/index.ts"]

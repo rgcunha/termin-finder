@@ -89,7 +89,6 @@ function createClient(): IClient {
       const axiosResponse = await httpClient.get(url, { params });
       return axiosResponse.data;
     } catch (err) {
-      /* eslint-disable no-console */
       console.log(err);
       throw err;
     }
