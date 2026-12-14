@@ -68,12 +68,22 @@ The health check worker pings a hard-coded Heroku address every minute, to keep 
 
 ## Start (with Docker)
 
+[compose.yaml](compose.yaml) runs the app, a Redis instance and the tunnel together. Settings come from `.env`, except `REDIS_URL`, which points at the Redis container.
+
+```sh
+docker compose up --build
+```
+
+- Subscribers are kept in the `redis-data` volume between runs.
+- Redis is also published on `localhost:6379`, so `bun run start` on the host can use it with `REDIS_URL=redis://localhost:6379`.
+- If the tunnel can't get the `rgcunha-termin-finder` subdomain, it gets a random one, and the bot stops receiving commands. Check the `tunnel` logs and update `URL` in `.env` if needed.
+
+To run only the app image against an existing Redis:
+
 ```sh
 docker build . -t termin-finder
 docker run --env-file .env -p 3001:3001 termin-finder
 ```
-
-Inside the container, `localhost` in `REDIS_URL` means the container itself.
 
 ## Project structure
 
