@@ -1,4 +1,4 @@
-import { broadcast } from "./bot";
+import { broadcast } from "./services/bot";
 import { client as redisClient } from "./clients/redis";
 import httpServer from "./server";
 import createAppointmentService, { Appointment } from "./services/appointment";

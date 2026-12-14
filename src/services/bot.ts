@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { Context, Telegraf } from "telegraf";
-import { userService } from "./services/user";
+import { userService } from "./user";
 
 const token = process.env.TELEGRAM_BOT_TOKEN as string;
 
