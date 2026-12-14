@@ -1,5 +1,5 @@
+import { Server } from "node:http";
 import express from "express";
-import { Server } from "http";
 import healthController from "./controllers/health";
 import { errorLogger, requestLogger } from "./middleware/logger";
 import { telegramWebHook } from "./middleware/webhook";

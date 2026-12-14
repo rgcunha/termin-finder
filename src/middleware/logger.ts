@@ -1,4 +1,4 @@
-import { ErrorRequestHandler, Handler } from "express";
+import type { ErrorRequestHandler, Handler } from "express";
 import expressWinston from "express-winston";
 import { logger } from "../services/logger";
 

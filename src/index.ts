@@ -1,7 +1,7 @@
-import { broadcast } from "./services/bot";
 import { client as redisClient } from "./clients/redis";
 import httpServer from "./server";
-import createAppointmentService, { Appointment } from "./services/appointment";
+import createAppointmentService, { type Appointment } from "./services/appointment";
+import { broadcast } from "./services/bot";
 import createLogger from "./services/logger";
 
 const appointmentService = createAppointmentService();

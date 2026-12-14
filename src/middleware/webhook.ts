@@ -1,4 +1,4 @@
-import { Handler } from "express";
+import type { Handler } from "express";
 import { bot, secretPath } from "../services/bot";
 
 export function telegramWebHook(): Handler {

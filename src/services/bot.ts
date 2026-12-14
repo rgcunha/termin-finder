@@ -1,5 +1,5 @@
-import crypto from "crypto";
-import { Context, Telegraf } from "telegraf";
+import crypto from "node:crypto";
+import { type Context, Telegraf } from "telegraf";
 import { userService } from "./user";
 
 const token = process.env.TELEGRAM_BOT_TOKEN as string;
@@ -46,4 +46,4 @@ bot.start(subscribeNotifications);
 bot.command("start", subscribeNotifications);
 bot.command("stop", unsubscribeNotifications);
 
-export { broadcast, bot, secretPath };
+export { bot, broadcast, secretPath };

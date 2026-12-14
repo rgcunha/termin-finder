@@ -1,4 +1,4 @@
-import repl from "repl";
+import repl from "node:repl";
 import { client as doctolibClient } from "../src/clients/doctolib";
 import { client as redisClient } from "../src/clients/redis";
 import server from "../src/server";

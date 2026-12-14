@@ -1,10 +1,10 @@
-FROM node:26-alpine
+FROM oven/bun:1-alpine
 ENV NODE_ENV=production
 ENV PORT=80
 
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
-COPY ./dist .
+COPY package.json bun.lock ./
+RUN bun install --production --frozen-lockfile
+COPY ./src ./src
 EXPOSE 80
-CMD ["node", "--enable-source-maps", "index.js"]
+CMD ["bun", "src/index.ts"]

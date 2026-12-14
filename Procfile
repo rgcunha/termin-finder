@@ -1,1 +1,1 @@
-web: node --enable-source-maps ./dist/index.js
+web: bun src/index.ts

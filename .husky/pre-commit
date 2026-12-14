@@ -1,2 +1,3 @@
-npx tsc --noEmit
-npx lint-staged
+bunx tsc --noEmit
+bunx biome check --staged --write --no-errors-on-unmatched
+git update-index --again

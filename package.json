@@ -2,23 +2,17 @@
   "name": "termin-finder",
   "version": "0.0.1",
   "description": "Termin Finder",
-  "main": "dist/index.js",
+  "main": "src/index.ts",
   "scripts": {
-    "prebuild": "rm -rf dist",
-    "build": "tsc -p tsconfig.release.json",
-    "format": "prettier --write .",
-    "lint": "tsc --noEmit && eslint . --max-warnings=0",
+    "format": "biome check --write .",
+    "lint": "tsc --noEmit && biome check --error-on-warnings .",
     "prepare": "husky",
-    "prod": "node --env-file-if-exists=.env --enable-source-maps ./dist/index.js",
-    "repl": "tsx --env-file-if-exists=.env ./bin/repl.ts",
-    "start": "tsx watch --env-file-if-exists=.env src/index.ts",
-    "start:jobs": "tsx watch --env-file-if-exists=.env src/jobs/index.ts",
-    "test": "LOG_LEVEL=error jest",
+    "prod": "bun src/index.ts",
+    "repl": "bun bin/repl.ts",
+    "start": "bun --watch src/index.ts",
+    "start:jobs": "bun src/jobs/index.ts",
+    "test": "LOG_LEVEL=error bun test --env-file=.env.test",
     "tunnel": "lt --port 3001 --subdomain rgcunha-termin-finder"
-  },
-  "lint-staged": {
-    "**/*": "prettier --write --ignore-unknown",
-    "+(src|test)/**/*.ts": "eslint --max-warnings=0"
   },
   "dependencies": {
     "axios": "^1.22.0",
@@ -32,36 +26,15 @@
     "winston": "^3.19.0"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@biomejs/biome": "^2.6.11",
+    "@types/bun": "^1.4.5",
     "@types/express": "^5.0.6",
-    "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.12",
     "@types/throng": "^5.0.7",
-    "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.2.0",
-    "globals": "^17.15.0",
     "husky": "^9.1.7",
-    "jest": "^30.5.2",
-    "jest-extended": "^7.0.0",
-    "lint-staged": "^17.7.0",
-    "prettier": "^3.10.3",
-    "prettier-plugin-organize-imports": "^4.3.0",
-    "prettier-plugin-packagejson": "^3.1.0",
-    "ts-jest": "^29.4.15",
-    "tsx": "^4.23.16",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.75.0"
-  },
-  "engines": {
-    "node": ">=26",
-    "npm": ">=11"
+    "typescript": "^7.0.2"
   },
   "overrides": {
-    "localtunnel": {
-      "axios": "$axios"
-    },
-    "uuid": "^11.1.1",
-    "glob": "^15.0.3",
-    "minimatch": "^11.0.13"
+    "axios": "^1.22.0",
+    "uuid": "^11.1.1"
   }
 }

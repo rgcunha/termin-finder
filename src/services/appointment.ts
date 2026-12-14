@@ -1,7 +1,7 @@
 import {
-  Agenda,
-  AvailabilitySearchParams,
-  AvailabilitySearchResults,
+  type Agenda,
+  type AvailabilitySearchParams,
+  type AvailabilitySearchResults,
   client as doctolibClient,
 } from "../clients/doctolib";
 

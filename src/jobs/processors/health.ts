@@ -1,5 +1,5 @@
 import axios from "axios";
-import Queue from "bull";
+import type Queue from "bull";
 import { logger } from "../../services/logger";
 
 export interface IHealthCheckProcessor {
