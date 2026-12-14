@@ -1,1 +1,1 @@
-web: node -r dotenv/config -r source-map-support/register ./dist/index.js
+web: node --enable-source-maps ./dist/index.js

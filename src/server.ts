@@ -16,7 +16,6 @@ app.use(errorLogger());
 
 function start(): void {
   server.listen(port, () => {
-    /* eslint-disable no-console */
     console.log(`listening on *:${port}`);
   });
 }

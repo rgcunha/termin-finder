@@ -21,7 +21,6 @@ replServer.context.services = {
   userService,
 };
 
-/* eslint-disable no-console */
 replServer.on("exit", () => {
   console.log('Received "exit" event from repl!');
   process.exit();

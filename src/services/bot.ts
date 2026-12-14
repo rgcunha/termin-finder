@@ -22,7 +22,7 @@ async function broadcast(msg: string): Promise<void> {
   users.forEach((user) => {
     bot.telegram.sendMessage(user.chatId, msg, {
       parse_mode: "HTML",
-      disable_web_page_preview: true,
+      link_preview_options: { is_disabled: true },
     });
   });
 }

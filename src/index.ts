@@ -32,7 +32,6 @@ function start(): void {
 }
 
 function shutdown(reason: string): void {
-  // eslint-disable-next-line no-console
   console.log(`Shuting down... reason: ${reason}`);
   broadcast("Going to sleep.. 😴");
 
@@ -44,6 +43,12 @@ function shutdown(reason: string): void {
     });
   }, 5000);
 }
+
+// Node 15+ exits on unhandled rejections; a failed poll or message must not stop the service.
+process.on("unhandledRejection", (reason) => {
+  const error = reason instanceof Error ? reason.message : String(reason);
+  logger.error("Unhandled rejection", { error });
+});
 
 process.on("SIGINT", () => shutdown("SIGINT")).on("SIGTERM", () => shutdown("SIGTERM"));
 

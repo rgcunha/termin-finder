@@ -1,9 +1,3 @@
-import dotenv from "dotenv";
-import path from "path";
+import path from "node:path";
 
-export default function setupEnvs(): void {
-  const envFile = path.resolve(__dirname, "../.env.test");
-  dotenv.config({ path: envFile });
-}
-
-setupEnvs();
+process.loadEnvFile(path.resolve(__dirname, "../.env.test"));
