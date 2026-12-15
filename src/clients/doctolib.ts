@@ -81,7 +81,7 @@ export interface IClient {
 }
 
 function createClient(): IClient {
-  const httpClient = axios.create();
+  const httpClient = axios.create({ timeout: 10_000 });
   const baseUrl = process.env.DOCTOLIB_API_URL as string;
 
   async function sendRequest(url: string, params?: Record<string, unknown>) {

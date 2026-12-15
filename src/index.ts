@@ -1,32 +1,13 @@
 import { client as redisClient } from "./clients/redis";
 import httpServer from "./server";
-import createAppointmentService, { type Appointment } from "./services/appointment";
-import { broadcast } from "./services/bot";
-import createLogger from "./services/logger";
-
-const appointmentService = createAppointmentService();
-const logger = createLogger();
-let interval: NodeJS.Timeout;
-
-async function sendAppointments(appointments: Appointment[]): Promise<void> {
-  const appointmentsWithDate = appointments.filter((appointment) => appointment.date);
-  await Promise.all(
-    appointmentsWithDate.map(async (appointment) => {
-      const { date, placeName, url } = appointment;
-      const msg = `📆 Available slots found at <i>${placeName}</i> on <b>${date}</b>: ${url}`;
-      await broadcast(msg);
-    })
-  );
-}
+import { broadcast, registerWebhook } from "./services/bot";
+import { errorMessage, logger } from "./services/logger";
 
 function start(): void {
   logger.info("Booting up...");
-  const fetchInterval = parseInt(process.env.FETCH_INTERVAL as string, 10);
-  interval = setInterval(async () => {
-    const startDate = new Date().toISOString().split("T")[0];
-    const appointments = await appointmentService.searchVaccinationAppointments(startDate);
-    sendAppointments(appointments);
-  }, fetchInterval);
+  registerWebhook().catch((err) => {
+    logger.error("Could not register the Telegram webhook", { error: errorMessage(err) });
+  });
   broadcast("Hello 👋");
   httpServer.start();
 }
@@ -36,7 +17,6 @@ function shutdown(reason: string): void {
   broadcast("Going to sleep.. 😴");
 
   setTimeout(() => {
-    clearInterval(interval);
     httpServer.stop(() => {
       redisClient.disconnect();
       process.exit(0);
@@ -44,10 +24,9 @@ function shutdown(reason: string): void {
   }, 5000);
 }
 
-// Node 15+ exits on unhandled rejections; a failed poll or message must not stop the service.
+// Bun and Node exit on unhandled rejections; a failed request or message must not stop the service.
 process.on("unhandledRejection", (reason) => {
-  const error = reason instanceof Error ? reason.message : String(reason);
-  logger.error("Unhandled rejection", { error });
+  logger.error("Unhandled rejection", { error: errorMessage(reason) });
 });
 
 process.on("SIGINT", () => shutdown("SIGINT")).on("SIGTERM", () => shutdown("SIGTERM"));

@@ -1,4 +1,4 @@
-# Runs the bot with a local Redis and a public tunnel for Telegram's webhook.
+# Runs the web app and jobs worker with a local Redis and a public tunnel for Telegram's webhook.
 # Start: docker compose up --build
 services:
   app:
@@ -13,6 +13,22 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  # Runs the scheduled appointment search and health check.
+  worker:
+    image: termin-finder
+    command: ["bun", "src/jobs/index.ts"]
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_started
+    # Lets a running search finish before the worker stops.
+    stop_grace_period: 30s
     restart: unless-stopped
 
   redis:
