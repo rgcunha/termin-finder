@@ -16,7 +16,7 @@ function createSecretPath() {
 const secretPath = createSecretPath();
 const bot = new Telegraf<Context>(token);
 
-// Points Telegram at this app's webhook. Only the web process calls it.
+// Points Telegram at this app's webhook.
 function registerWebhook(): Promise<true> {
   return bot.telegram.setWebhook(`${process.env.URL}/api/hooks/${secretPath}`);
 }

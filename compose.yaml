@@ -27,6 +27,8 @@ services:
         condition: service_healthy
       app:
         condition: service_started
+    # Lets a running search finish before the worker stops.
+    stop_grace_period: 30s
     restart: unless-stopped
 
   redis:

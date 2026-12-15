@@ -5,8 +5,8 @@ import createAppointmentSearchProcessor, { formatAppointment } from "../appointm
 
 const job = { id: "1" } as Queue.Job;
 
-function setup(appointments: Appointment[]) {
-  const searchVaccinationAppointments = mock(async (_startDate: string) => appointments);
+function setup(search: (startDate: string) => Promise<Appointment[]>) {
+  const searchVaccinationAppointments = mock(search);
   const broadcast = mock(async (_msg: string) => {});
   const processor = createAppointmentSearchProcessor({
     appointmentService: { searchVaccinationAppointments },
@@ -30,41 +30,35 @@ const tegel: Appointment = {
 
 describe("appointment search processor", () => {
   it("searches from today", async () => {
-    const { processor, searchVaccinationAppointments } = setup([]);
+    const { processor, searchVaccinationAppointments } = setup(async () => []);
 
     await processor.execute(job);
 
     expect(searchVaccinationAppointments).toHaveBeenCalledWith("2026-12-15");
   });
 
-  it("sends one message per place with a free date", async () => {
-    const { processor, broadcast } = setup([arena, messe, tegel]);
+  it("sends one message listing every place with a free date", async () => {
+    const { processor, broadcast } = setup(async () => [arena, messe, tegel]);
 
     const sent = await processor.execute(job);
 
     expect(sent).toBe(2);
-    expect(broadcast.mock.calls.map(([msg]) => msg)).toEqual([
-      formatAppointment(arena),
-      formatAppointment(tegel),
-    ]);
+    expect(broadcast).toHaveBeenCalledTimes(1);
+    expect(broadcast).toHaveBeenCalledWith(
+      `${formatAppointment(arena)}\n${formatAppointment(tegel)}`
+    );
   });
 
   it("sends nothing when no place has a free date", async () => {
-    const { processor, broadcast } = setup([messe]);
+    const { processor, broadcast } = setup(async () => [messe]);
 
     expect(await processor.execute(job)).toBe(0);
     expect(broadcast).not.toHaveBeenCalled();
   });
 
   it("fails the job when the search fails", async () => {
-    const broadcast = mock(async (_msg: string) => {});
-    const processor = createAppointmentSearchProcessor({
-      appointmentService: {
-        searchVaccinationAppointments: async () => {
-          throw new Error("Request failed with status code 400");
-        },
-      },
-      broadcast,
+    const { processor, broadcast } = setup(async () => {
+      throw new Error("Request failed with status code 400");
     });
 
     await expect(processor.execute(job)).rejects.toThrow("status code 400");

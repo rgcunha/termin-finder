@@ -1,40 +1,25 @@
-import cluster from "node:cluster";
-import throng from "throng";
 import { client as redisClient } from "../clients/redis";
-import { logger } from "../services/logger";
+import { errorMessage, logger } from "../services/logger";
 import { worker } from "./worker";
 
-const workers = process.env.WEB_CONCURRENCY || 1;
-const SIGNALS = ["SIGTERM", "SIGINT"] as const;
-
-// Primary process. Under Bun it stays alive after its workers stop, until throng's 5-second
-// force kill, so exit as soon as the last worker is gone during a shutdown.
-function master(): void {
-  let stopping = false;
-  for (const signal of SIGNALS) process.once(signal, () => (stopping = true));
-  cluster.on("exit", () => {
-    if (stopping && Object.keys(cluster.workers ?? {}).length === 0) process.exit(0);
-  });
-}
-
-async function start(_id: number, disconnect: () => void): Promise<void> {
-  // throng forwards SIGTERM/SIGINT to each worker and kills it after 5 seconds.
-  const stop = async (signal: string) => {
-    logger.info(`worker stopping, reason: ${signal}`);
-    await worker.stop();
-    // The subscriber store's Redis connection would otherwise keep the process alive.
-    await redisClient.disconnect();
-    disconnect();
-  };
-  for (const signal of SIGNALS) process.once(signal, stop);
-
+async function shutdown(signal: string): Promise<void> {
+  logger.info(`worker stopping, reason: ${signal}`);
   try {
-    await worker.start();
+    // Waits for a running job to finish, so it isn't left stalled and run again.
+    await worker.stop();
+    // Closes the subscriber store's connection cleanly instead of dropping it on exit.
+    await redisClient.disconnect();
   } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
-    logger.error("worker failed to start", { error });
-    process.exit(1);
+    logger.error("worker did not stop cleanly", { error: errorMessage(err) });
+    process.exitCode = 1;
+  } finally {
+    process.exit();
   }
 }
 
-throng({ workers, master, start });
+process.once("SIGTERM", shutdown).once("SIGINT", shutdown);
+
+worker.start().catch((err) => {
+  logger.error("worker failed to start", { error: errorMessage(err) });
+  process.exit(1);
+});

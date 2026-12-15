@@ -1,15 +1,12 @@
 import { client as redisClient } from "./clients/redis";
 import httpServer from "./server";
 import { broadcast, registerWebhook } from "./services/bot";
-import createLogger from "./services/logger";
-
-const logger = createLogger();
+import { errorMessage, logger } from "./services/logger";
 
 function start(): void {
-  // Appointment searches run in the jobs worker (src/jobs), not in this process.
   logger.info("Booting up...");
-  registerWebhook().catch((err: Error) => {
-    logger.error("Could not register the Telegram webhook", { error: err.message });
+  registerWebhook().catch((err) => {
+    logger.error("Could not register the Telegram webhook", { error: errorMessage(err) });
   });
   broadcast("Hello 👋");
   httpServer.start();
@@ -29,8 +26,7 @@ function shutdown(reason: string): void {
 
 // Bun and Node exit on unhandled rejections; a failed request or message must not stop the service.
 process.on("unhandledRejection", (reason) => {
-  const error = reason instanceof Error ? reason.message : String(reason);
-  logger.error("Unhandled rejection", { error });
+  logger.error("Unhandled rejection", { error: errorMessage(reason) });
 });
 
 process.on("SIGINT", () => shutdown("SIGINT")).on("SIGTERM", () => shutdown("SIGTERM"));

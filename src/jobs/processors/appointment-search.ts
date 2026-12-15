@@ -20,7 +20,8 @@ function isoToday(): string {
   return new Date().toISOString().split("T")[0] as string;
 }
 
-// Searches for appointments from today on and tells every subscriber about each place with a free date.
+// Searches for appointments from today on and sends every place with a free date to all subscribers,
+// in one message.
 function createAppointmentSearchProcessor({
   appointmentService,
   broadcast,
@@ -29,8 +30,8 @@ function createAppointmentSearchProcessor({
   async function execute(job: Queue.Job): Promise<number> {
     const appointments = await appointmentService.searchVaccinationAppointments(today());
     const available = appointments.filter((appointment) => appointment.date);
-    for (const appointment of available) {
-      await broadcast(formatAppointment(appointment));
+    if (available.length > 0) {
+      await broadcast(available.map(formatAppointment).join("\n"));
     }
     logger.info(`Job ${job.id}: ${available.length} of ${appointments.length} places have slots`);
     return available.length;
