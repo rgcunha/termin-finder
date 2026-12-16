@@ -44,15 +44,10 @@ async function reply(ctx: Context, text: string): Promise<void> {
   await ctx.reply(text, { link_preview_options: { is_disabled: true } });
 }
 
-function unsubscribeNotifications(ctx: Context) {
-  const userId = String(ctx.from?.id);
-  userService.delUser(userId);
-  ctx.reply("No longer searching for appointments...");
-}
-
 bot.start(async (ctx) => reply(ctx, await commands.start()));
 bot.command("termin", async (ctx) => reply(ctx, await commands.termin(getUser(ctx))));
-bot.command("stop", unsubscribeNotifications);
+bot.command("watch", async (ctx) => reply(ctx, await commands.watch(getUser(ctx))));
+bot.command("stop", async (ctx) => reply(ctx, await commands.stop(getUser(ctx))));
 
 bot.catch((err) => {
   logger.error("Could not answer a command", { error: errorMessage(err) });

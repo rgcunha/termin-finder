@@ -3,6 +3,7 @@ import { createFakeRedis } from "../../clients/__tests__/fake-redis";
 import { SEARCH_URL } from "../../config/practices";
 import { type Appointment, SearchPausedError } from "../appointment";
 import createCommands from "../commands";
+import createWatchService from "../watch";
 
 const user = { id: "1", chatId: "10" };
 const appointment: Appointment = {
@@ -14,11 +15,16 @@ const appointment: Appointment = {
 function setup(search: () => Promise<Appointment[]> = async () => []) {
   const searchVaccinationAppointments = mock(search);
   const redis = createFakeRedis();
+  const watchService = createWatchService({
+    redisClient: redis.client,
+    now: () => new Date("2026-12-16T09:00:00.000Z"),
+  });
   const commands = createCommands({
     appointmentService: { searchVaccinationAppointments },
+    watchService,
     redisClient: redis.client,
   });
-  return { commands, searchVaccinationAppointments, redis };
+  return { commands, searchVaccinationAppointments, watchService, redis };
 }
 
 describe("/start", () => {
@@ -40,10 +46,13 @@ describe("/termin", () => {
     expect(reply).toContain("https://example.test/1");
   });
 
-  it("says so when there are no slots", async () => {
+  it("suggests /watch when there are no slots", async () => {
     const { commands } = setup();
 
-    expect(await commands.termin(user)).toContain("No free slots");
+    const reply = await commands.termin(user);
+
+    expect(reply).toContain("No free slots");
+    expect(reply).toContain("/watch");
   });
 
   it("allows one search per minute for each user", async () => {
@@ -79,5 +88,25 @@ describe("/termin", () => {
 
     expect(reply).toContain("didn't work");
     expect(reply).toContain(SEARCH_URL);
+  });
+});
+
+describe("/watch", () => {
+  it("starts a watch and names its end date, without searching", async () => {
+    const { commands, watchService, searchVaccinationAppointments } = setup();
+
+    expect(await commands.watch(user)).toContain("until Wed 23 Dec");
+    expect(await watchService.getWatches()).toHaveLength(1);
+    expect(searchVaccinationAppointments).not.toHaveBeenCalled();
+  });
+});
+
+describe("/stop", () => {
+  it("ends the watch", async () => {
+    const { commands, watchService } = setup();
+    await commands.watch(user);
+
+    expect(await commands.stop(user)).toContain("deleted");
+    expect(await watchService.getWatches()).toEqual([]);
   });
 });

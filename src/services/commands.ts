@@ -6,11 +6,13 @@ import {
   SearchPausedError,
 } from "./appointment";
 import { errorMessage, logger } from "./logger";
-import { formatAppointments } from "./message";
+import { formatAppointments, formatDate } from "./message";
 import type { User } from "./user";
+import { watchService as defaultWatchService, type WatchService } from "./watch";
 
 export type CommandsDeps = {
   appointmentService?: AppointmentService;
+  watchService?: Pick<WatchService, "startWatch" | "stopWatch">;
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
 };
 
@@ -18,18 +20,25 @@ export type CommandsDeps = {
 export interface ICommands {
   start(): Promise<string>;
   termin(user: User): Promise<string>;
+  watch(user: User): Promise<string>;
+  stop(user: User): Promise<string>;
 }
 
 const COOLDOWN_SECONDS = 60;
 
 function createCommands({
   appointmentService = defaultAppointmentService,
+  watchService = defaultWatchService,
   redisClient = defaultRedisClient,
 }: CommandsDeps = {}): ICommands {
   async function start(): Promise<string> {
     return [
       "👋 I look for free flu vaccination appointments in Berlin, for people with public insurance.",
-      "/termin shows the next free slots",
+      [
+        "/termin shows the next free slots",
+        "/watch checks once a day for 7 days and tells you when a slot is free",
+        "/stop ends the daily check and deletes your data",
+      ].join("\n"),
       "I never book anything: you get a link to book on Doctolib yourself.",
     ].join("\n\n");
   }
@@ -42,7 +51,7 @@ function createCommands({
     try {
       const appointments = await appointmentService.searchVaccinationAppointments();
       if (appointments.length > 0) return formatAppointments(appointments);
-      return "No free slots right now.";
+      return "No free slots right now. Send /watch and I'll check once a day for 7 days.";
     } catch (err) {
       if (err instanceof SearchPausedError) {
         return `Searches are paused for now. You can look on Doctolib yourself: ${SEARCH_URL}`;
@@ -52,9 +61,22 @@ function createCommands({
     }
   }
 
+  async function watch(user: User): Promise<string> {
+    const { endsAt } = await watchService.startWatch(user);
+    const endDate = formatDate(new Date(endsAt));
+    return `👀 I'll check every morning until ${endDate} and message you when a slot is free. Send /stop to end this earlier.`;
+  }
+
+  async function stop(user: User): Promise<string> {
+    await watchService.stopWatch(user.id);
+    return "Stopped. I no longer check for you, and your data is deleted.";
+  }
+
   return {
     start,
     termin,
+    watch,
+    stop,
   };
 }
 
