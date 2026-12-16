@@ -1,19 +1,41 @@
 # Termin Finder
 
-A TypeScript service, run with [Bun](https://bun.com), that looks for free doctor appointments on Doctolib and announces them through a Telegram bot: @TerminFinderBot
+A Telegram bot (@TerminFinderBot) that finds free COVID-19 vaccination appointments in Berlin on Doctolib, for people with public insurance. Written in TypeScript and run with [Bun](https://bun.com).
 
-> **Status:** the searched providers (Berlin COVID-19 vaccination centres) closed, and Doctolib's booking endpoint now rejects the app's requests. Searches fail until the providers are updated.
+## Bot commands
+
+| Command   | What it does                                                  |
+| --------- | ------------------------------------------------------------- |
+| `/start`  | Explains the bot                                              |
+| `/termin` | Shows up to 3 free slots at each practice, with booking links |
+| `/watch`  | Checks 3 times a day for 3 days and sends new free slots      |
+| `/stop`   | Ends the checks and deletes the user's data                   |
+
+A watch runs for 3 days, because the bot can't know whether a user has booked. It only sends a message when there are slots the user has not seen yet, and each message has a button to stop. After 3 days the bot asks whether to keep checking for 3 more.
+
+The bot never books anything, and only answers in private chats.
 
 ## How it works
 
 The project runs as two processes that share a Redis instance:
 
-- **Web app** (`src/index.ts`): receives bot commands from Telegram. Users send `/start` to subscribe and `/stop` to unsubscribe, and subscribers are stored in Redis.
+- **Web app** (`src/index.ts`): receives bot commands from Telegram and answers them. `/watch` stores the user's chat ID, the end date and the slots already sent in Redis.
 - **Jobs worker** (`src/jobs/`): runs scheduled jobs with [Bull](https://github.com/OptimalBits/bull), a Redis-backed job queue.
-  - **Appointment search**, every `FETCH_INTERVAL` milliseconds: asks Doctolib for the next free date at each configured practice, and sends every practice with a free date to all subscribers, in one message. Already-announced dates are not remembered, so they are sent again on every search.
+  - **Appointment search**, every day at 9:00, 13:00 and 18:00 Berlin time: searches once for everyone watching, and not at all when nobody is.
   - **Health check**, every minute: requests `URL/api/health`, to confirm the web app is reachable from outside.
 
-The schedules are stored in Redis, so running more than one worker does not repeat a search. A worker processes one job at a time, and Doctolib requests time out after 10 seconds, so a slow search never overlaps the next one.
+### Limits on Doctolib requests
+
+Doctolib has no public API. The bot uses the request behind its booking calendar, which is undocumented and may change, so it asks as little as possible:
+
+- A search sends one request per practice, or two when the next 5 days are full. It asks one practice at a time, and only because a user asked for it.
+- Each user can send `/termin` once a minute.
+- After a 403 or 429 response, all searches pause for 24 hours and the bot replies with a Doctolib link instead.
+- Requests identify themselves as `termin-finder-bot`.
+
+### Schedules and webhook
+
+The schedules are stored in Redis, so running more than one worker does not repeat a search.
 
 Telegram delivers bot commands to a webhook, so the web app must be reachable at a public HTTPS `URL`. Locally, `bun run tunnel` provides one.
 
@@ -37,13 +59,22 @@ Bun reads environment variables from `.env`.
 | `URL`                | Public HTTPS address of the app, used for the webhook     |
 | `REDIS_URL`          | Redis connection string, such as `redis://localhost:6379` |
 | `DOCTOLIB_API_URL`   | Doctolib base URL                                         |
-| `FETCH_INTERVAL`     | Milliseconds between searches                             |
 | `PORT`               | HTTP port, `3001` by default                              |
 | `LOG_LEVEL`          | `error`, `warn`, `info` or `debug`                        |
 | `PRETTY_LOGS`        | `true` for indented JSON logs                             |
 | `ENVIRONMENT`        | Name shown in the REPL prompt                             |
 
-Starting the web app points the bot's webhook at `URL` and messages every subscriber. Use a separate bot token and Redis for development.
+Starting the web app points the bot's webhook at `URL`. Use a separate bot token and Redis for development.
+
+### Adding a practice
+
+Practices are listed by hand in `src/config/practices.ts`:
+
+1. Open the practice on Doctolib and choose the COVID-19 vaccination until the calendar appears.
+2. In the browser's developer tools, find the `availabilities` request in the Network tab.
+3. Copy `practice_ids`, `agenda_ids` and `visit_motive_id` from its URL, and the address of the practice's page as `bookingUrl`.
+
+IDs can go out of date, which may look like a practice without free slots, so check the list now and then.
 
 ## Start
 
@@ -78,7 +109,7 @@ Bun runs the TypeScript directly, so there is no build step. TypeScript is only 
 docker compose up --build
 ```
 
-- Subscribers are kept in the `redis-data` volume between runs.
+- Active watches are kept in the `redis-data` volume between runs.
 - Redis is also published on `localhost:6379`, so `bun run start` and `bun run start:jobs` on the host can use it with `REDIS_URL=redis://localhost:6379`.
 - If the tunnel can't get the `rgcunha-termin-finder` subdomain, it gets a random one, and the bot stops receiving commands. Check the `tunnel` logs and update `URL` in `.env` if needed.
 
@@ -95,7 +126,8 @@ docker run --env-file .env -p 3001:3001 termin-finder
 | --------------- | --------------------------------------------- |
 | `src/index.ts`  | Web app entry point: startup and shutdown     |
 | `src/server.ts` | Express server: webhook and `GET /api/health` |
-| `src/services/` | Bot, appointment search, subscribers, logging |
+| `src/services/` | Bot, appointment search, watches, logging     |
 | `src/clients/`  | Doctolib and Redis clients                    |
+| `src/config/`   | The practices to search                       |
 | `src/jobs/`     | Jobs worker: appointment search, health check |
 | `bin/repl.ts`   | Interactive console                           |

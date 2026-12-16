@@ -1,40 +1,71 @@
 import type Queue from "bull";
 import type { Appointment, AppointmentService } from "../../services/appointment";
-import { logger } from "../../services/logger";
+import { errorMessage, logger } from "../../services/logger";
+import type { Watch, WatchService } from "../../services/watch";
 
 export type AppointmentSearchDeps = {
-  appointmentService: Pick<AppointmentService, "searchVaccinationAppointments">;
-  broadcast: (msg: string) => Promise<void>;
-  today?: () => string;
+  appointmentService: AppointmentService;
+  watchService: Pick<WatchService, "getWatches" | "endWatch" | "rememberSlots">;
+  sendSlots: (chatId: string, appointments: Appointment[]) => Promise<void>;
+  askToWatchAgain: (chatId: string) => Promise<void>;
+  now?: () => Date;
 };
 
 export interface IAppointmentSearchProcessor {
-  execute(job: Queue.Job): Promise<number>;
+  execute(job: Queue.Job): Promise<void>;
 }
 
-export function formatAppointment({ date, placeName, url }: Appointment): string {
-  return `📆 Available slots found at <i>${placeName}</i> on <b>${date}</b>: ${url}`;
-}
-
-function isoToday(): string {
-  return new Date().toISOString().split("T")[0] as string;
-}
-
-// Searches for appointments from today on and sends every place with a free date to all subscribers,
-// in one message.
+// Searches once for everyone watching and sends them the slots, unless none of
+// them are new. When a watch is over, asks its user whether to watch again.
 function createAppointmentSearchProcessor({
   appointmentService,
-  broadcast,
-  today = isoToday,
+  watchService,
+  sendSlots,
+  askToWatchAgain,
+  now = () => new Date(),
 }: AppointmentSearchDeps): IAppointmentSearchProcessor {
-  async function execute(job: Queue.Job): Promise<number> {
-    const appointments = await appointmentService.searchVaccinationAppointments(today());
-    const available = appointments.filter((appointment) => appointment.date);
-    if (available.length > 0) {
-      await broadcast(available.map(formatAppointment).join("\n"));
+  async function search(): Promise<Appointment[]> {
+    try {
+      return await appointmentService.searchVaccinationAppointments();
+    } catch (err) {
+      logger.error("Scheduled search failed", { error: errorMessage(err) });
+      return [];
     }
-    logger.info(`Job ${job.id}: ${available.length} of ${appointments.length} places have slots`);
-    return available.length;
+  }
+
+  async function sendNewSlots(watch: Watch, appointments: Appointment[]): Promise<void> {
+    const slots = appointments.flatMap(({ url, starts }) =>
+      starts.map((start) => `${url} ${start}`)
+    );
+    const newSlots = slots.filter((slot) => !watch.sentSlots.includes(slot));
+    if (newSlots.length === 0) return;
+    await sendSlots(watch.chatId, appointments);
+    await watchService.rememberSlots(watch, newSlots);
+  }
+
+  // A watch is only deleted once its user has been told.
+  async function endWatch(watch: Watch): Promise<void> {
+    await askToWatchAgain(watch.chatId);
+    await watchService.endWatch(watch);
+  }
+
+  async function execute(job: Queue.Job): Promise<void> {
+    const startedAt = now().getTime();
+    const isActive = (watch: Watch) => Date.parse(watch.endsAt) > startedAt;
+    const hasWatchers = (await watchService.getWatches()).some(isActive);
+    const appointments = hasWatchers ? await search() : [];
+
+    // Read again, because users may have stopped or restarted their watch during the search.
+    const watches = await watchService.getWatches();
+    for (const watch of watches) {
+      try {
+        if (!isActive(watch)) await endWatch(watch);
+        else await sendNewSlots(watch, appointments);
+      } catch (err) {
+        logger.warn("Could not update a watch", { error: errorMessage(err) });
+      }
+    }
+    logger.info(`Job ${job.id}: ${watches.length} watches, ${appointments.length} slots found`);
   }
 
   return { execute };

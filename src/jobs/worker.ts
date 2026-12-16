@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import Queue from "bull";
 import { appointmentService } from "../services/appointment";
-import { broadcast } from "../services/bot";
+import { askToWatchAgain, sendSlots } from "../services/bot";
 import { logger } from "../services/logger";
+import { TIME_ZONE, WATCH_HOURS, watchService } from "../services/watch";
 import createAppointmentSearchProcessor from "./processors/appointment-search";
 import createHealthCheckProcessor from "./processors/health";
 
@@ -12,15 +13,9 @@ export interface IWorker {
 }
 
 type JobData = Record<string, unknown>;
-type Repeat = Queue.CronRepeatOptions | Queue.EveryRepeatOptions;
+type Repeat = Queue.CronRepeatOptions;
 
-function parseInterval(value: string | undefined): number {
-  const interval = Number(value);
-  if (!Number.isInteger(interval) || interval <= 0) {
-    throw new Error(`FETCH_INTERVAL must be a positive number of milliseconds, got "${value}"`);
-  }
-  return interval;
-}
+const SEARCH_SCHEDULE: Repeat = { cron: `0 ${WATCH_HOURS.join(",")} * * *`, tz: TIME_ZONE };
 
 function createWorker(): IWorker {
   const queues: Queue.Queue[] = [];
@@ -45,15 +40,13 @@ function createWorker(): IWorker {
   // adding the current one again is a no-op; every other schedule on the queue is removed.
   async function schedule(queue: Queue.Queue, data: JobData, repeat: Repeat): Promise<void> {
     const jobId = createHash("sha1").update(JSON.stringify(data)).digest("hex").slice(0, 12);
-    const timing = "every" in repeat ? String(repeat.every) : repeat.cron;
     await queue.add(data, { repeat, jobId });
     for (const existing of await queue.getRepeatableJobs()) {
-      const existingTiming = existing.every ? String(existing.every) : existing.cron;
-      if (existing.id !== jobId || existingTiming !== timing) {
+      if (existing.id !== jobId || existing.cron !== repeat.cron) {
         await queue.removeRepeatableByKey(existing.key);
       }
     }
-    logger.info(`"${queue.name}" scheduled: ${timing}`);
+    logger.info(`"${queue.name}" scheduled: ${repeat.cron}`);
   }
 
   async function unschedule(queue: Queue.Queue): Promise<void> {
@@ -63,11 +56,14 @@ function createWorker(): IWorker {
   }
 
   async function start(): Promise<void> {
-    const fetchInterval = parseInterval(process.env.FETCH_INTERVAL);
-
-    const search = createAppointmentSearchProcessor({ appointmentService, broadcast });
+    const search = createAppointmentSearchProcessor({
+      appointmentService,
+      watchService,
+      sendSlots,
+      askToWatchAgain,
+    });
     const searchQueue = createQueue("appointment search", search.execute);
-    await schedule(searchQueue, {}, { every: fetchInterval });
+    await schedule(searchQueue, {}, SEARCH_SCHEDULE);
 
     const health = createHealthCheckProcessor();
     const healthQueue = createQueue("health check", health.execute);

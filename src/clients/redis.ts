@@ -3,9 +3,11 @@ import Redis from "ioredis";
 export interface IClient {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
-  setKey<T>(key: string, value: T): Promise<void>;
+  setKey<T>(key: string, value: T, ttlSeconds: number): Promise<void>;
+  setKeyIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean>;
+  replaceKey<T>(key: string, value: T): Promise<void>;
   delKey(key: string): Promise<void>;
-  getValue<T>(key: string): Promise<T>;
+  getValue<T>(key: string): Promise<T | null>;
   getKeys(pattern: string): Promise<string[]>;
   getAllKeys(): Promise<string[]>;
   flushAllKeys(): Promise<void>;
@@ -13,7 +15,7 @@ export interface IClient {
 
 function createClient(): IClient {
   const redisUrl = process.env.REDIS_URL as string;
-  const redisClient = new Redis(redisUrl);
+  const redisClient = new Redis(redisUrl, { lazyConnect: true });
 
   async function connect(): Promise<void> {
     return redisClient.connect();
@@ -23,17 +25,28 @@ function createClient(): IClient {
     return redisClient.disconnect();
   }
 
-  async function setKey<T>(key: string, value: T): Promise<void> {
-    await redisClient.set(key, JSON.stringify(value));
+  async function setKey<T>(key: string, value: T, ttlSeconds: number): Promise<void> {
+    await redisClient.set(key, JSON.stringify(value), "EX", ttlSeconds);
+  }
+
+  // Returns whether the key was set.
+  async function setKeyIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean> {
+    const reply = await redisClient.set(key, JSON.stringify(value), "EX", ttlSeconds, "NX");
+    return reply === "OK";
+  }
+
+  // Updates a key that still exists and keeps its expiry.
+  async function replaceKey<T>(key: string, value: T): Promise<void> {
+    await redisClient.set(key, JSON.stringify(value), "KEEPTTL", "XX");
   }
 
   async function delKey(key: string): Promise<void> {
     await redisClient.del(key);
   }
 
-  async function getValue<T>(key: string): Promise<T> {
+  async function getValue<T>(key: string): Promise<T | null> {
     const value = await redisClient.get(key);
-    return JSON.parse(String(value));
+    return value === null ? null : JSON.parse(value);
   }
 
   async function getKeys(pattern: string): Promise<string[]> {
@@ -55,6 +68,8 @@ function createClient(): IClient {
     connect,
     disconnect,
     setKey,
+    setKeyIfAbsent,
+    replaceKey,
     delKey,
     getValue,
     getKeys,
