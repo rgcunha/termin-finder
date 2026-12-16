@@ -7,8 +7,7 @@ import {
 } from "./appointment";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments, formatDate } from "./message";
-import type { User } from "./user";
-import { watchService as defaultWatchService, type WatchService } from "./watch";
+import { watchService as defaultWatchService, type User, type WatchService } from "./watch";
 
 export type CommandsDeps = {
   appointmentService?: AppointmentService;

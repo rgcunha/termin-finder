@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { type Context, Telegraf } from "telegraf";
 import { commands } from "./commands";
 import { errorMessage, logger } from "./logger";
-import { type User, userService } from "./user";
+import type { User } from "./watch";
 
 const token = process.env.TELEGRAM_BOT_TOKEN as string;
 
@@ -22,18 +22,8 @@ function registerWebhook(): Promise<true> {
   return bot.telegram.setWebhook(`${process.env.URL}/api/hooks/${secretPath}`);
 }
 
-async function broadcast(msg: string): Promise<void> {
-  const users = await userService.getUsers();
-  const results = await Promise.allSettled(
-    users.map((user) =>
-      bot.telegram.sendMessage(user.chatId, msg, {
-        parse_mode: "HTML",
-        link_preview_options: { is_disabled: true },
-      })
-    )
-  );
-  const failed = results.filter((result) => result.status === "rejected").length;
-  if (failed > 0) logger.warn(`Message failed for ${failed} of ${users.length} subscribers`);
+async function sendMessage(chatId: string, text: string): Promise<void> {
+  await bot.telegram.sendMessage(chatId, text, { link_preview_options: { is_disabled: true } });
 }
 
 function getUser(ctx: Context): User {
@@ -53,4 +43,4 @@ bot.catch((err) => {
   logger.error("Could not answer a command", { error: errorMessage(err) });
 });
 
-export { bot, broadcast, registerWebhook, secretPath };
+export { bot, registerWebhook, secretPath, sendMessage };

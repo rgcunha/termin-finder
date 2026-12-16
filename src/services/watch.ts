@@ -1,5 +1,9 @@
 import { client as defaultRedisClient, type IClient as IRedisClient } from "../clients/redis";
-import type { User } from "./user";
+
+export type User = {
+  id: string;
+  chatId: string;
+};
 
 export type Watch = {
   userId: string;
