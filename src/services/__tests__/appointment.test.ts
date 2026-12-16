@@ -1,7 +1,12 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { AvailabilitySearchParams, AvailabilitySearchResults } from "../../clients/doctolib";
+import { createFakeRedis } from "../../clients/__tests__/fake-redis";
+import {
+  type AvailabilitySearchParams,
+  type AvailabilitySearchResults,
+  DoctolibBlockedError,
+} from "../../clients/doctolib";
 import type { Practice } from "../../config/practices";
-import createAppointmentService from "../appointment";
+import createAppointmentService, { SearchPausedError } from "../appointment";
 
 const now = new Date("2026-12-16T09:00:00.000Z");
 
@@ -30,12 +35,14 @@ function setup(replies: Record<number, AvailabilitySearchResults | Error>) {
     if (reply instanceof Error) throw reply;
     return reply;
   });
+  const redis = createFakeRedis();
   const service = createAppointmentService({
     doctolibClient: { searchAvailabilities },
+    redisClient: redis.client,
     practices: Object.keys(replies).map((id) => practice(Number(id))),
     now: () => now,
   });
-  return { service, searchAvailabilities };
+  return { service, searchAvailabilities, redis };
 }
 
 describe("searchVaccinationAppointments", () => {
@@ -109,5 +116,28 @@ describe("searchVaccinationAppointments", () => {
     const { service } = setup({});
 
     await expect(service.searchVaccinationAppointments()).rejects.toThrow("No practices");
+  });
+
+  it("stops asking for 24 hours once Doctolib refuses a request", async () => {
+    const { service, searchAvailabilities, redis } = setup({
+      1: new DoctolibBlockedError(429),
+      2: results([["2026-12-17T08:00:00.000+01:00"]]),
+    });
+
+    await expect(service.searchVaccinationAppointments()).rejects.toBeInstanceOf(SearchPausedError);
+    await expect(service.searchVaccinationAppointments()).rejects.toBeInstanceOf(SearchPausedError);
+
+    expect(searchAvailabilities).toHaveBeenCalledTimes(1);
+    expect([...redis.ttls.values()]).toEqual([24 * 60 * 60]);
+  });
+
+  it("still returns slots found before Doctolib refused a request", async () => {
+    const { service } = setup({
+      1: results([["2026-12-17T08:00:00.000+01:00"]]),
+      2: new DoctolibBlockedError(403),
+    });
+
+    expect(await service.searchVaccinationAppointments()).toHaveLength(1);
+    await expect(service.searchVaccinationAppointments()).rejects.toBeInstanceOf(SearchPausedError);
   });
 });

@@ -7,7 +7,7 @@ export type User = {
 
 export type UserService = {
   addUser(user: User): Promise<void>;
-  getUser(userId: string): Promise<User>;
+  getUser(userId: string): Promise<User | null>;
   delUser(userId: string): Promise<void>;
   getUsers(): Promise<User[]>;
   delUsers(): Promise<void>;
@@ -22,7 +22,7 @@ function createUserService(): UserService {
     await redisClient.setKey<User>(key, user);
   }
 
-  async function getUser(userId: string): Promise<User> {
+  async function getUser(userId: string): Promise<User | null> {
     const key = `${nsUser}:${userId}`;
     const user = await redisClient.getValue<User>(key);
     return user;
@@ -47,7 +47,7 @@ function createUserService(): UserService {
         return user;
       })
     );
-    return users;
+    return users.filter((user) => user !== null);
   }
 
   async function delUsers(): Promise<void> {

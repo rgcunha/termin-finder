@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import { type Context, Telegraf } from "telegraf";
-import { logger } from "./logger";
-import { userService } from "./user";
+import { commands } from "./commands";
+import { errorMessage, logger } from "./logger";
+import { type User, userService } from "./user";
 
 const token = process.env.TELEGRAM_BOT_TOKEN as string;
 
@@ -35,13 +36,12 @@ async function broadcast(msg: string): Promise<void> {
   if (failed > 0) logger.warn(`Message failed for ${failed} of ${users.length} subscribers`);
 }
 
-function subscribeNotifications(ctx: Context) {
-  const user = {
-    id: String(ctx.from?.id),
-    chatId: String(ctx.chat?.id),
-  };
-  userService.addUser(user);
-  ctx.reply("Searching for appointments...");
+function getUser(ctx: Context): User {
+  return { id: String(ctx.from?.id), chatId: String(ctx.chat?.id) };
+}
+
+async function reply(ctx: Context, text: string): Promise<void> {
+  await ctx.reply(text, { link_preview_options: { is_disabled: true } });
 }
 
 function unsubscribeNotifications(ctx: Context) {
@@ -50,8 +50,12 @@ function unsubscribeNotifications(ctx: Context) {
   ctx.reply("No longer searching for appointments...");
 }
 
-bot.start(subscribeNotifications);
-bot.command("start", subscribeNotifications);
+bot.start(async (ctx) => reply(ctx, await commands.start()));
+bot.command("termin", async (ctx) => reply(ctx, await commands.termin(getUser(ctx))));
 bot.command("stop", unsubscribeNotifications);
+
+bot.catch((err) => {
+  logger.error("Could not answer a command", { error: errorMessage(err) });
+});
 
 export { bot, broadcast, registerWebhook, secretPath };
