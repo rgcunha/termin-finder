@@ -32,4 +32,13 @@ export const practices: Practice[] = [
     bookingUrl:
       "https://www.doctolib.de/praxis/berlin/praxis-am-naturkundemuseum?pid=practice-815556",
   },
+  {
+    name: "Praxis am Kleistpark",
+    purpose: "covid-vaccination",
+    practiceId: 77288,
+    agendaIds: [451069],
+    visitMotiveId: 9346249,
+    bookingUrl:
+      "https://www.doctolib.de/allgemeinmedizin/berlin/malik-boettcher?pid=practice-77288",
+  },
 ];
