@@ -6,7 +6,7 @@ import type { Watch, WatchService } from "../../services/watch";
 
 export type AppointmentSearchDeps = {
   appointmentService: AppointmentService;
-  watchService: Pick<WatchService, "getWatches" | "stopWatch" | "rememberMessage">;
+  watchService: Pick<WatchService, "getWatches" | "endWatch" | "rememberSlots">;
   sendSlots: (chatId: string, text: string) => Promise<void>;
   askToWatchAgain: (chatId: string) => Promise<void>;
   now?: () => Date;
@@ -16,8 +16,8 @@ export interface IAppointmentSearchProcessor {
   execute(job: Queue.Job): Promise<void>;
 }
 
-// Searches once for everyone watching and sends them the slots, unless they already got the same
-// ones. When a watch is over, asks its user whether to watch again.
+// Searches once for everyone watching and sends them the slots, unless none of
+// them are new. When a watch is over, asks its user whether to watch again.
 function createAppointmentSearchProcessor({
   appointmentService,
   watchService,
@@ -34,16 +34,20 @@ function createAppointmentSearchProcessor({
     }
   }
 
-  async function sendNewSlots(watch: Watch, text: string): Promise<void> {
-    if (watch.lastMessage === text) return;
-    await sendSlots(watch.chatId, text);
-    await watchService.rememberMessage(watch, text);
+  async function sendNewSlots(watch: Watch, appointments: Appointment[]): Promise<void> {
+    const slots = appointments.flatMap(({ url, starts }) =>
+      starts.map((start) => `${url} ${start}`)
+    );
+    const newSlots = slots.filter((slot) => !watch.sentSlots.includes(slot));
+    if (newSlots.length === 0) return;
+    await sendSlots(watch.chatId, formatAppointments(appointments));
+    await watchService.rememberSlots(watch, newSlots);
   }
 
   // A watch is only deleted once its user has been told.
   async function endWatch(watch: Watch): Promise<void> {
     await askToWatchAgain(watch.chatId);
-    await watchService.stopWatch(watch.userId);
+    await watchService.endWatch(watch);
   }
 
   async function execute(job: Queue.Job): Promise<void> {
@@ -57,9 +61,7 @@ function createAppointmentSearchProcessor({
     for (const watch of watches) {
       try {
         if (!isActive(watch)) await endWatch(watch);
-        else if (appointments.length > 0) {
-          await sendNewSlots(watch, formatAppointments(appointments));
-        }
+        else await sendNewSlots(watch, appointments);
       } catch (err) {
         logger.warn("Could not update a watch", { error: errorMessage(err) });
       }

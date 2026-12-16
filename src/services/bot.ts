@@ -63,6 +63,9 @@ async function finish(ctx: Context): Promise<void> {
   await reply(ctx, text);
 }
 
+// A watch belongs to one user, but in a group anyone could press its buttons.
+bot.use((ctx, next) => (ctx.chat?.type === "private" ? next() : undefined));
+
 bot.start(async (ctx) => reply(ctx, await commands.start()));
 bot.command("termin", async (ctx) => reply(ctx, await commands.termin(getUser(ctx))));
 bot.command("watch", async (ctx) => reply(ctx, await commands.watch(getUser(ctx))));

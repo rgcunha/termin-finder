@@ -153,6 +153,20 @@ describe("searchVaccinationAppointments", () => {
     expect(appointment.starts).toEqual(["2027-01-05T08:45:00.000+01:00"]);
   });
 
+  it.each([new Error("timeout"), new DoctolibBlockedError(429)])(
+    "keeps the next free slot when the second request fails: %p",
+    async (error) => {
+      const { service, searchAvailabilities } = setup({ 1: error });
+      searchAvailabilities.mockImplementationOnce(async () =>
+        results([[], []], "2027-01-05T08:45:00.000+01:00")
+      );
+
+      const [appointment] = await service.searchVaccinationAppointments();
+
+      expect(appointment.starts).toEqual(["2027-01-05T08:45:00.000+01:00"]);
+    }
+  );
+
   it("survives one failing practice", async () => {
     const { service } = setup({
       1: new Error("timeout"),
@@ -162,10 +176,27 @@ describe("searchVaccinationAppointments", () => {
     expect(await service.searchVaccinationAppointments()).toHaveLength(1);
   });
 
+  it("fails when nothing was found and a practice failed, rather than reporting no slots", async () => {
+    const { service } = setup({ 1: new Error("timeout"), 2: results([]) });
+
+    await expect(service.searchVaccinationAppointments()).rejects.toThrow("1 of 2 practices");
+  });
+
+  it("stops a running search when another one was refused", async () => {
+    const { service, searchAvailabilities, redis } = setup({ 1: results([]), 2: results([]) });
+    searchAvailabilities.mockImplementationOnce(async () => {
+      await redis.client.setKey("termin-finder:search-paused", true);
+      return results([]);
+    });
+
+    await expect(service.searchVaccinationAppointments()).rejects.toBeInstanceOf(SearchPausedError);
+    expect(searchAvailabilities).toHaveBeenCalledTimes(1);
+  });
+
   it("fails when every practice fails, rather than reporting no slots", async () => {
     const { service } = setup({ 1: new Error("timeout"), 2: new Error("timeout") });
 
-    await expect(service.searchVaccinationAppointments()).rejects.toThrow("every practice");
+    await expect(service.searchVaccinationAppointments()).rejects.toThrow("2 of 2 practices");
   });
 
   it("fails when no practices are configured", async () => {

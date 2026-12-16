@@ -17,7 +17,12 @@ describe("watch service", () => {
 
     const watch = await service.startWatch(user);
 
-    expect(watch).toEqual({ userId: "1", chatId: "10", endsAt: "2026-12-19T09:00:00.000Z" });
+    expect(watch).toEqual({
+      userId: "1",
+      chatId: "10",
+      endsAt: "2026-12-19T09:00:00.000Z",
+      sentSlots: [],
+    });
     expect(await service.getWatches()).toEqual([watch]);
   });
 
@@ -49,15 +54,19 @@ describe("watch service", () => {
     expect([...redis.ttls.values()]).toEqual([4 * 24 * 60 * 60]);
   });
 
-  it("remembers the last message until the watch restarts", async () => {
+  it("remembers the slots sent until the watch restarts", async () => {
     const { service } = setup();
     const watch = await service.startWatch(user);
 
-    await service.rememberMessage(watch, "slots");
-    expect(await service.getWatches()).toEqual([{ ...watch, lastMessage: "slots" }]);
+    await service.rememberSlots(watch, ["a"]);
+    const [updated] = await service.getWatches();
+    expect(updated.sentSlots).toEqual(["a"]);
+
+    await service.rememberSlots(updated, ["b"]);
+    expect((await service.getWatches())[0].sentSlots).toEqual(["a", "b"]);
 
     await service.startWatch(user);
-    expect(await service.getWatches()).toEqual([watch]);
+    expect((await service.getWatches())[0].sentSlots).toEqual([]);
   });
 
   it("doesn't bring back a stopped watch", async () => {
@@ -65,7 +74,28 @@ describe("watch service", () => {
     const watch = await service.startWatch(user);
     await service.stopWatch(user.id);
 
-    await service.rememberMessage(watch, "slots");
+    await service.rememberSlots(watch, ["a"]);
+
+    expect(await service.getWatches()).toEqual([]);
+  });
+
+  it("leaves a watch alone that was restarted in the meantime", async () => {
+    const { service, clock } = setup();
+    const old = await service.startWatch(user);
+    clock.now = new Date("2026-12-18T09:00:00.000Z");
+    const restarted = await service.startWatch(user);
+
+    await service.rememberSlots(old, ["a"]);
+    await service.endWatch(old);
+
+    expect(await service.getWatches()).toEqual([restarted]);
+  });
+
+  it("ends a watch that wasn't restarted", async () => {
+    const { service } = setup();
+    const watch = await service.startWatch(user);
+
+    await service.endWatch(watch);
 
     expect(await service.getWatches()).toEqual([]);
   });

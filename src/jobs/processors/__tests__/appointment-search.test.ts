@@ -69,7 +69,7 @@ describe("appointment search processor", () => {
     expect(await watchService.getWatches()).toHaveLength(2);
   });
 
-  it("only messages again when the slots have changed", async () => {
+  it("only messages again when there are new slots", async () => {
     let start = "2026-12-20T08:00:00.000+01:00";
     const { runAt, sendSlots } = await setup({
       search: async () => [{ ...appointment, starts: [start] }],
@@ -82,6 +82,20 @@ describe("appointment search processor", () => {
     start = "2026-12-18T08:00:00.000+01:00";
     await runAt("2026-12-17T17:00:00.000Z");
     expect(sendSlots).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays quiet when slots only disappear and come back", async () => {
+    const other = { ...appointment, practiceName: "Praxis 2", url: "https://example.test/2" };
+    let found = [appointment, other];
+    const { runAt, sendSlots } = await setup({ search: async () => found });
+
+    await runAt("2026-12-17T08:00:00.000Z");
+    found = [appointment];
+    await runAt("2026-12-17T12:00:00.000Z");
+    found = [appointment, other];
+    await runAt("2026-12-17T17:00:00.000Z");
+
+    expect(sendSlots).toHaveBeenCalledTimes(1);
   });
 
   it("asks to watch again after 3 days, also when slots were found", async () => {

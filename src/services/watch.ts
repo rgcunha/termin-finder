@@ -9,14 +9,15 @@ export type Watch = {
   userId: string;
   chatId: string;
   endsAt: string;
-  // The last slots sent, so that the same ones aren't sent again.
-  lastMessage?: string;
+  // Slots the user already got, so that the same ones aren't sent again.
+  sentSlots: string[];
 };
 
 export type WatchService = {
   startWatch(user: User): Promise<Watch>;
   stopWatch(userId: string): Promise<void>;
-  rememberMessage(watch: Watch, message: string): Promise<void>;
+  rememberSlots(watch: Watch, slots: string[]): Promise<void>;
+  endWatch(watch: Watch): Promise<void>;
   getWatches(): Promise<Watch[]>;
 };
 
@@ -41,7 +42,7 @@ function createWatchService({
   // Starting again restarts the 3 days.
   async function startWatch(user: User): Promise<Watch> {
     const endsAt = new Date(now().getTime() + WATCH_DAYS * DAY_MS).toISOString();
-    const watch = { userId: user.id, chatId: user.chatId, endsAt };
+    const watch = { userId: user.id, chatId: user.chatId, endsAt, sentSlots: [] };
     await redisClient.setKey<Watch>(`${nsWatch}:${user.id}`, watch, WATCH_TTL_SECONDS);
     return watch;
   }
@@ -50,9 +51,21 @@ function createWatchService({
     await redisClient.delKey(`${nsWatch}:${userId}`);
   }
 
-  async function rememberMessage(watch: Watch, message: string): Promise<void> {
-    const key = `${nsWatch}:${watch.userId}`;
-    await redisClient.replaceKey<Watch>(key, { ...watch, lastMessage: message });
+  // The jobs worker holds on to a watch while it sends messages. Its user may have stopped or
+  // restarted it since then, and that must not be undone.
+  async function isCurrent(watch: Watch): Promise<boolean> {
+    const current = await redisClient.getValue<Watch>(`${nsWatch}:${watch.userId}`);
+    return current?.endsAt === watch.endsAt;
+  }
+
+  async function rememberSlots(watch: Watch, slots: string[]): Promise<void> {
+    if (!(await isCurrent(watch))) return;
+    const sentSlots = [...watch.sentSlots, ...slots];
+    await redisClient.replaceKey<Watch>(`${nsWatch}:${watch.userId}`, { ...watch, sentSlots });
+  }
+
+  async function endWatch(watch: Watch): Promise<void> {
+    if (await isCurrent(watch)) await stopWatch(watch.userId);
   }
 
   async function getWatches(): Promise<Watch[]> {
@@ -64,7 +77,8 @@ function createWatchService({
   return {
     startWatch,
     stopWatch,
-    rememberMessage,
+    rememberSlots,
+    endWatch,
     getWatches,
   };
 }
