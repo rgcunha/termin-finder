@@ -4,12 +4,12 @@ A Telegram bot (@TerminFinderBot) that finds free COVID-19 vaccination appointme
 
 ## Bot commands
 
-| Command   | What it does                                                |
-| --------- | ----------------------------------------------------------- |
-| `/start`  | Explains the bot                                            |
-| `/termin` | Shows the 3 earliest free slots with booking links          |
-| `/watch`  | Checks once a day for 7 days and sends a message either way |
-| `/stop`   | Ends the daily check and deletes the user's data            |
+| Command   | What it does                                                          |
+| --------- | --------------------------------------------------------------------- |
+| `/start`  | Explains the bot                                                      |
+| `/termin` | Shows the earliest free slot at up to 3 practices, with booking links |
+| `/watch`  | Checks once a day for 7 days and sends a message either way           |
+| `/stop`   | Ends the daily check and deletes the user's data                      |
 
 The bot never books anything.
 

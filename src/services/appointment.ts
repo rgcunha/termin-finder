@@ -43,13 +43,17 @@ function createAppointmentService({
   practices = defaultPractices,
   now = () => new Date(),
 }: AppointmentServiceDeps = {}): AppointmentService {
-  function getSlots({ availabilities, next_slot }: AvailabilitySearchResults): string[] {
-    const slots = availabilities.flatMap((availability) => availability.slots);
-    // Doctolib names the next free slot when the searched days are full.
-    return slots.length === 0 && next_slot ? [next_slot] : slots;
+  function byTime(a: string, b: string): number {
+    return Date.parse(a) - Date.parse(b);
   }
 
-  async function searchPractice(practice: Practice): Promise<Appointment[]> {
+  function getEarliestSlot(searchResults: AvailabilitySearchResults): string | null {
+    const slots = searchResults.availabilities.flatMap((availability) => availability.slots);
+    // Doctolib names the next free slot when the searched days are full.
+    return slots.sort(byTime)[0] ?? searchResults.next_slot;
+  }
+
+  async function searchPractice(practice: Practice): Promise<Appointment | null> {
     const searchResults = await doctolibClient.searchAvailabilities({
       startDateTime: now().toISOString(),
       visitMotiveId: practice.visitMotiveId,
@@ -58,15 +62,12 @@ function createAppointmentService({
       insuranceSector: "public",
       limit: DAYS_PER_SEARCH,
     });
-    return getSlots(searchResults).map((start) => ({
-      practiceName: practice.name,
-      start,
-      url: practice.bookingUrl,
-    }));
+    const start = getEarliestSlot(searchResults);
+    return start ? { practiceName: practice.name, start, url: practice.bookingUrl } : null;
   }
 
-  // Returns the earliest free slots across all practices, asking one practice at a time. Once
-  // Doctolib refuses a request, no process asks again until the pause in Redis has expired.
+  // Returns the earliest free slot of each practice, soonest first, asking one practice at a time.
+  // Once Doctolib refuses a request, no process asks again until the pause in Redis has expired.
   async function searchVaccinationAppointments(): Promise<Appointment[]> {
     if (practices.length === 0) throw new Error("No practices configured");
     if (await redisClient.getValue(PAUSE_KEY)) throw new SearchPausedError();
@@ -75,7 +76,8 @@ function createAppointmentService({
     let failed = 0;
     for (const practice of practices) {
       try {
-        appointments.push(...(await searchPractice(practice)));
+        const appointment = await searchPractice(practice);
+        if (appointment) appointments.push(appointment);
       } catch (err) {
         logger.warn(`Search failed for ${practice.name}`, { error: errorMessage(err) });
         if (err instanceof DoctolibBlockedError) {
@@ -88,9 +90,7 @@ function createAppointmentService({
     }
     if (failed === practices.length) throw new Error("Search failed for every practice");
 
-    return appointments
-      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-      .slice(0, MAX_APPOINTMENTS);
+    return appointments.sort((a, b) => byTime(a.start, b.start)).slice(0, MAX_APPOINTMENTS);
   }
 
   return {

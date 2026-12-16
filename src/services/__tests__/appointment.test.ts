@@ -74,19 +74,26 @@ describe("searchVaccinationAppointments", () => {
     ]);
   });
 
-  it("returns the earliest 3 slots across practices", async () => {
+  it("returns the earliest slot of each practice, soonest first", async () => {
     const { service } = setup({
-      1: results([["2026-12-18T08:00:00.000+01:00", "2026-12-18T09:00:00.000+01:00"]]),
-      2: results([["2026-12-17T08:00:00.000+01:00", "2026-12-18T08:30:00.000+01:00"]]),
+      1: results([["2026-12-18T09:00:00.000+01:00", "2026-12-18T08:00:00.000+01:00"]]),
+      2: results([["2026-12-17T08:00:00.000+01:00", "2026-12-17T08:05:00.000+01:00"]]),
+      3: results([]),
     });
 
     const appointments = await service.searchVaccinationAppointments();
 
-    expect(appointments.map(({ start }) => start)).toEqual([
-      "2026-12-17T08:00:00.000+01:00",
-      "2026-12-18T08:00:00.000+01:00",
-      "2026-12-18T08:30:00.000+01:00",
+    expect(appointments.map(({ practiceName, start }) => [practiceName, start])).toEqual([
+      ["Praxis 2", "2026-12-17T08:00:00.000+01:00"],
+      ["Praxis 1", "2026-12-18T08:00:00.000+01:00"],
     ]);
+  });
+
+  it("returns at most 3 practices", async () => {
+    const day = results([["2026-12-17T08:00:00.000+01:00"]]);
+    const { service } = setup({ 1: day, 2: day, 3: day, 4: day });
+
+    expect(await service.searchVaccinationAppointments()).toHaveLength(3);
   });
 
   it("uses the next slot when the searched days are full", async () => {
