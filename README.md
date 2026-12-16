@@ -11,6 +11,8 @@ A Telegram bot (@TerminFinderBot) that finds free COVID-19 vaccination appointme
 | `/watch`  | Checks 3 times a day for 3 days and sends a message either way        |
 | `/stop`   | Ends the checks and deletes the user's data                           |
 
+A watch ends when the bot finds a slot. If it finds none in 3 days, it asks whether to keep checking for 3 more.
+
 The bot never books anything.
 
 ## How it works

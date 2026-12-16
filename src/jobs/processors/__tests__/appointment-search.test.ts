@@ -29,10 +29,12 @@ async function setup({
 
   const searchVaccinationAppointments = mock(search);
   const sendMessage = mock(async (_chatId: string, _text: string) => {});
+  const askToWatchAgain = mock(async (_chatId: string) => {});
   const processor = createAppointmentSearchProcessor({
     appointmentService: { searchVaccinationAppointments },
     watchService,
     sendMessage,
+    askToWatchAgain,
     now,
   });
 
@@ -41,7 +43,7 @@ async function setup({
     await processor.execute(job);
   }
 
-  return { runAt, watchService, searchVaccinationAppointments, sendMessage };
+  return { runAt, watchService, searchVaccinationAppointments, sendMessage, askToWatchAgain };
 }
 
 describe("appointment search processor", () => {
@@ -80,32 +82,36 @@ describe("appointment search processor", () => {
     ["in the morning", "2026-12-16T07:30:00.000Z"],
     ["between two runs", "2026-12-16T10:00:00.000Z"],
     ["in the evening", "2026-12-16T21:00:00.000Z"],
-  ])("searches 9 times for a watch started %s, then says it ended", async (_when, startedAt) => {
-    const { runAt, watchService, searchVaccinationAppointments, sendMessage } = await setup({
-      startedAt,
-    });
+  ])(
+    "searches 9 times for a watch started %s, then asks to watch again",
+    async (_when, startedAt) => {
+      const { runAt, watchService, searchVaccinationAppointments, sendMessage, askToWatchAgain } =
+        await setup({
+          startedAt,
+        });
 
-    for (let day = 16; day <= 22; day++) {
-      // 9:00, 13:00 and 18:00 in Berlin.
-      for (const hour of ["08", "12", "17"]) {
-        const run = `2026-12-${day}T${hour}:00:00.000Z`;
-        if (run > startedAt) await runAt(run);
+      for (let day = 16; day <= 22; day++) {
+        // 9:00, 13:00 and 18:00 in Berlin.
+        for (const hour of ["08", "12", "17"]) {
+          const run = `2026-12-${day}T${hour}:00:00.000Z`;
+          if (run > startedAt) await runAt(run);
+        }
       }
-    }
 
-    expect(searchVaccinationAppointments).toHaveBeenCalledTimes(9);
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-    expect(sendMessage.mock.calls[0][1]).toContain("ended");
-    expect(await watchService.getWatches()).toEqual([]);
-  });
+      expect(searchVaccinationAppointments).toHaveBeenCalledTimes(9);
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(askToWatchAgain.mock.calls).toEqual([["chat-1"]]);
+      expect(await watchService.getWatches()).toEqual([]);
+    }
+  );
 
   it("ends a finished watch without searching", async () => {
-    const { runAt, searchVaccinationAppointments, sendMessage } = await setup({});
+    const { runAt, searchVaccinationAppointments, askToWatchAgain } = await setup({});
 
     await runAt("2026-12-19T12:00:00.000Z");
 
     expect(searchVaccinationAppointments).not.toHaveBeenCalled();
-    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(askToWatchAgain).toHaveBeenCalledTimes(1);
   });
 
   it.each([new SearchPausedError(), new Error("timeout")])(

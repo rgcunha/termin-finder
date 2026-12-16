@@ -2,12 +2,13 @@ import type Queue from "bull";
 import type { Appointment, AppointmentService } from "../../services/appointment";
 import { errorMessage, logger } from "../../services/logger";
 import { formatAppointments } from "../../services/message";
-import { WATCH_DAYS, type Watch, type WatchService } from "../../services/watch";
+import type { Watch, WatchService } from "../../services/watch";
 
 export type AppointmentSearchDeps = {
   appointmentService: AppointmentService;
   watchService: Pick<WatchService, "getWatches" | "stopWatch">;
   sendMessage: (chatId: string, text: string) => Promise<void>;
+  askToWatchAgain: (chatId: string) => Promise<void>;
   now?: () => Date;
 };
 
@@ -15,14 +16,13 @@ export interface IAppointmentSearchProcessor {
   execute(job: Queue.Job): Promise<void>;
 }
 
-const ENDED_MESSAGE = `⌛ Your ${WATCH_DAYS}-day check has ended without finding a free slot. Send /watch to start again.`;
-
 // Searches once for everyone watching, and ends a watch when there are slots or when its time is
-// over. The user gets a message either way.
+// over. The user either gets the slots or is asked whether to watch again.
 function createAppointmentSearchProcessor({
   appointmentService,
   watchService,
   sendMessage,
+  askToWatchAgain,
   now = () => new Date(),
 }: AppointmentSearchDeps): IAppointmentSearchProcessor {
   async function search(): Promise<Appointment[]> {
@@ -35,9 +35,9 @@ function createAppointmentSearchProcessor({
   }
 
   // A watch is only deleted once its user has been told.
-  async function endWatch(watch: Watch, text: string): Promise<void> {
+  async function endWatch(watch: Watch, tellUser: () => Promise<void>): Promise<void> {
     try {
-      await sendMessage(watch.chatId, text);
+      await tellUser();
       await watchService.stopWatch(watch.userId);
     } catch (err) {
       logger.warn("Could not end a watch", { error: errorMessage(err) });
@@ -51,8 +51,11 @@ function createAppointmentSearchProcessor({
     const appointments = watches.some(isActive) ? await search() : [];
 
     for (const watch of watches) {
-      if (!isActive(watch)) await endWatch(watch, ENDED_MESSAGE);
-      else if (appointments.length > 0) await endWatch(watch, formatAppointments(appointments));
+      if (!isActive(watch)) {
+        await endWatch(watch, () => askToWatchAgain(watch.chatId));
+      } else if (appointments.length > 0) {
+        await endWatch(watch, () => sendMessage(watch.chatId, formatAppointments(appointments)));
+      }
     }
     logger.info(`Job ${job.id}: ${watches.length} watches, ${appointments.length} slots found`);
   }

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import Queue from "bull";
 import { appointmentService } from "../services/appointment";
-import { sendMessage } from "../services/bot";
+import { askToWatchAgain, sendMessage } from "../services/bot";
 import { logger } from "../services/logger";
 import { WATCH_HOURS, watchService } from "../services/watch";
 import createAppointmentSearchProcessor from "./processors/appointment-search";
@@ -60,6 +60,7 @@ function createWorker(): IWorker {
       appointmentService,
       watchService,
       sendMessage,
+      askToWatchAgain,
     });
     const searchQueue = createQueue("appointment search", search.execute);
     await schedule(searchQueue, {}, SEARCH_SCHEDULE);
