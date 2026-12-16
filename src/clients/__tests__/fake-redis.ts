@@ -5,7 +5,10 @@ export function createFakeRedis() {
   const values = new Map<string, string>();
   const ttls = new Map<string, number>();
 
-  const client: Pick<IClient, "setKey" | "setKeyIfAbsent" | "delKey" | "getValue" | "getKeys"> = {
+  const client: Pick<
+    IClient,
+    "setKey" | "setKeyIfAbsent" | "replaceKey" | "delKey" | "getValue" | "getKeys"
+  > = {
     async setKey(key, value, ttlSeconds) {
       values.set(key, JSON.stringify(value));
       if (ttlSeconds) ttls.set(key, ttlSeconds);
@@ -14,6 +17,9 @@ export function createFakeRedis() {
       if (values.has(key)) return false;
       await client.setKey(key, value, ttlSeconds);
       return true;
+    },
+    async replaceKey(key, value) {
+      if (values.has(key)) await client.setKey(key, value);
     },
     async delKey(key) {
       values.delete(key);

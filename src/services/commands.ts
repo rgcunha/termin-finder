@@ -41,7 +41,7 @@ function createCommands({
       "👋 I look for free COVID-19 vaccination appointments in Berlin, for people with public insurance.",
       [
         "/termin shows the next free slots",
-        `/watch checks ${WATCH_HOURS.length} times a day for ${WATCH_DAYS} days and tells you when a slot is free`,
+        `/watch checks ${WATCH_HOURS.length} times a day for ${WATCH_DAYS} days and sends you new free slots`,
         "/stop ends the checks and deletes your data",
       ].join("\n"),
       "I never book anything: you get a link to book on Doctolib yourself.",
@@ -69,7 +69,7 @@ function createCommands({
   async function watch(user: User): Promise<string> {
     const { endsAt } = await watchService.startWatch(user);
     const endDate = formatDate(new Date(endsAt));
-    return `👀 I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when a slot is free. Send /stop to end this earlier.`;
+    return `👀 I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when there are new free slots. Send /stop to end this earlier.`;
   }
 
   async function stop(user: User): Promise<string> {

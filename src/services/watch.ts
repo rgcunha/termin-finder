@@ -9,16 +9,19 @@ export type Watch = {
   userId: string;
   chatId: string;
   endsAt: string;
+  // The last slots sent, so that the same ones aren't sent again.
+  lastMessage?: string;
 };
 
 export type WatchService = {
   startWatch(user: User): Promise<Watch>;
   stopWatch(userId: string): Promise<void>;
+  rememberMessage(watch: Watch, message: string): Promise<void>;
   getWatches(): Promise<Watch[]>;
 };
 
 export type WatchServiceDeps = {
-  redisClient?: Pick<IRedisClient, "setKey" | "delKey" | "getValue" | "getKeys">;
+  redisClient?: Pick<IRedisClient, "setKey" | "replaceKey" | "delKey" | "getValue" | "getKeys">;
   now?: () => Date;
 };
 
@@ -47,6 +50,11 @@ function createWatchService({
     await redisClient.delKey(`${nsWatch}:${userId}`);
   }
 
+  async function rememberMessage(watch: Watch, message: string): Promise<void> {
+    const key = `${nsWatch}:${watch.userId}`;
+    await redisClient.replaceKey<Watch>(key, { ...watch, lastMessage: message });
+  }
+
   async function getWatches(): Promise<Watch[]> {
     const keys = await redisClient.getKeys(`${nsWatch}:*`);
     const watches = await Promise.all(keys.map((key) => redisClient.getValue<Watch>(key)));
@@ -56,6 +64,7 @@ function createWatchService({
   return {
     startWatch,
     stopWatch,
+    rememberMessage,
     getWatches,
   };
 }

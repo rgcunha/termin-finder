@@ -22,15 +22,18 @@ function registerWebhook(): Promise<true> {
   return bot.telegram.setWebhook(`${process.env.URL}/api/hooks/${secretPath}`);
 }
 
-async function sendMessage(chatId: string, text: string): Promise<void> {
-  await bot.telegram.sendMessage(chatId, text, { link_preview_options: { is_disabled: true } });
+async function sendSlots(chatId: string, text: string): Promise<void> {
+  await bot.telegram.sendMessage(chatId, text, {
+    link_preview_options: { is_disabled: true },
+    ...Markup.inlineKeyboard([Markup.button.callback("✅ I'm done, stop checking", "done")]),
+  });
 }
 
 // The buttons run the same commands as /watch and /stop.
 async function askToWatchAgain(chatId: string): Promise<void> {
   await bot.telegram.sendMessage(
     chatId,
-    `⌛ Your ${WATCH_DAYS} days are over and I found no free slot. Should I keep checking?`,
+    `⌛ Your ${WATCH_DAYS} days are over. Should I keep checking for ${WATCH_DAYS} more?`,
     Markup.inlineKeyboard([
       Markup.button.callback(`Yes, ${WATCH_DAYS} more days`, "watch"),
       Markup.button.callback("No, stop", "stop"),
@@ -52,15 +55,24 @@ async function replaceQuestion(ctx: Context, text: string): Promise<void> {
   await ctx.editMessageText(text);
 }
 
+// Keeps the slots and their booking links, and only removes the button.
+async function finish(ctx: Context): Promise<void> {
+  const text = await commands.stop(getUser(ctx));
+  await ctx.answerCbQuery();
+  await ctx.editMessageReplyMarkup(undefined);
+  await reply(ctx, text);
+}
+
 bot.start(async (ctx) => reply(ctx, await commands.start()));
 bot.command("termin", async (ctx) => reply(ctx, await commands.termin(getUser(ctx))));
 bot.command("watch", async (ctx) => reply(ctx, await commands.watch(getUser(ctx))));
 bot.command("stop", async (ctx) => reply(ctx, await commands.stop(getUser(ctx))));
 bot.action("watch", async (ctx) => replaceQuestion(ctx, await commands.watch(getUser(ctx))));
 bot.action("stop", async (ctx) => replaceQuestion(ctx, await commands.stop(getUser(ctx))));
+bot.action("done", finish);
 
 bot.catch((err) => {
   logger.error("Could not answer a command", { error: errorMessage(err) });
 });
 
-export { askToWatchAgain, bot, registerWebhook, secretPath, sendMessage };
+export { askToWatchAgain, bot, registerWebhook, secretPath, sendSlots };

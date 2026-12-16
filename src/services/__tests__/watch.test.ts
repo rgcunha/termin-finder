@@ -48,4 +48,25 @@ describe("watch service", () => {
 
     expect([...redis.ttls.values()]).toEqual([4 * 24 * 60 * 60]);
   });
+
+  it("remembers the last message until the watch restarts", async () => {
+    const { service } = setup();
+    const watch = await service.startWatch(user);
+
+    await service.rememberMessage(watch, "slots");
+    expect(await service.getWatches()).toEqual([{ ...watch, lastMessage: "slots" }]);
+
+    await service.startWatch(user);
+    expect(await service.getWatches()).toEqual([watch]);
+  });
+
+  it("doesn't bring back a stopped watch", async () => {
+    const { service } = setup();
+    const watch = await service.startWatch(user);
+    await service.stopWatch(user.id);
+
+    await service.rememberMessage(watch, "slots");
+
+    expect(await service.getWatches()).toEqual([]);
+  });
 });

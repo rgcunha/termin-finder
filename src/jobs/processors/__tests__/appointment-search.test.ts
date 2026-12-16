@@ -28,12 +28,12 @@ async function setup({
   for (const id of userIds) await watchService.startWatch({ id, chatId: `chat-${id}` });
 
   const searchVaccinationAppointments = mock(search);
-  const sendMessage = mock(async (_chatId: string, _text: string) => {});
+  const sendSlots = mock(async (_chatId: string, _text: string) => {});
   const askToWatchAgain = mock(async (_chatId: string) => {});
   const processor = createAppointmentSearchProcessor({
     appointmentService: { searchVaccinationAppointments },
     watchService,
-    sendMessage,
+    sendSlots,
     askToWatchAgain,
     now,
   });
@@ -43,7 +43,7 @@ async function setup({
     await processor.execute(job);
   }
 
-  return { runAt, watchService, searchVaccinationAppointments, sendMessage, askToWatchAgain };
+  return { runAt, watchService, searchVaccinationAppointments, sendSlots, askToWatchAgain };
 }
 
 describe("appointment search processor", () => {
@@ -55,26 +55,67 @@ describe("appointment search processor", () => {
     expect(searchVaccinationAppointments).not.toHaveBeenCalled();
   });
 
-  it("searches once for all watchers, then messages each and ends the watches", async () => {
-    const { runAt, watchService, searchVaccinationAppointments, sendMessage } = await setup({
+  it("searches once for all watchers, messages each and keeps watching", async () => {
+    const { runAt, watchService, searchVaccinationAppointments, sendSlots } = await setup({
       search: async () => [appointment],
       userIds: ["1", "2"],
     });
 
-    await runAt("2026-12-17T07:00:00.000Z");
+    await runAt("2026-12-17T08:00:00.000Z");
 
     expect(searchVaccinationAppointments).toHaveBeenCalledTimes(1);
-    expect(sendMessage.mock.calls.map(([chatId]) => chatId)).toEqual(["chat-1", "chat-2"]);
-    expect(sendMessage.mock.calls[0][1]).toContain("Praxis 1");
+    expect(sendSlots.mock.calls.map(([chatId]) => chatId)).toEqual(["chat-1", "chat-2"]);
+    expect(sendSlots.mock.calls[0][1]).toContain("Praxis 1");
+    expect(await watchService.getWatches()).toHaveLength(2);
+  });
+
+  it("only messages again when the slots have changed", async () => {
+    let start = "2026-12-20T08:00:00.000+01:00";
+    const { runAt, sendSlots } = await setup({ search: async () => [{ ...appointment, start }] });
+
+    await runAt("2026-12-17T08:00:00.000Z");
+    await runAt("2026-12-17T12:00:00.000Z");
+    expect(sendSlots).toHaveBeenCalledTimes(1);
+
+    start = "2026-12-18T08:00:00.000+01:00";
+    await runAt("2026-12-17T17:00:00.000Z");
+    expect(sendSlots).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks to watch again after 3 days, also when slots were found", async () => {
+    const { runAt, watchService, askToWatchAgain } = await setup({
+      search: async () => [appointment],
+    });
+
+    await runAt("2026-12-17T08:00:00.000Z");
+    await runAt("2026-12-19T12:00:00.000Z");
+
+    expect(askToWatchAgain.mock.calls).toEqual([["chat-1"]]);
+    expect(await watchService.getWatches()).toEqual([]);
+  });
+
+  it("doesn't message a user who stops during the search", async () => {
+    const stopDuringSearch = { run: async () => {} };
+    const { runAt, watchService, sendSlots } = await setup({
+      search: async () => {
+        await stopDuringSearch.run();
+        return [appointment];
+      },
+    });
+    stopDuringSearch.run = () => watchService.stopWatch("1");
+
+    await runAt("2026-12-17T08:00:00.000Z");
+
+    expect(sendSlots).not.toHaveBeenCalled();
     expect(await watchService.getWatches()).toEqual([]);
   });
 
   it("stays quiet and keeps watching when there are no slots", async () => {
-    const { runAt, watchService, sendMessage } = await setup({});
+    const { runAt, watchService, sendSlots } = await setup({});
 
     await runAt("2026-12-17T07:00:00.000Z");
 
-    expect(sendMessage).not.toHaveBeenCalled();
+    expect(sendSlots).not.toHaveBeenCalled();
     expect(await watchService.getWatches()).toHaveLength(1);
   });
 
@@ -85,7 +126,7 @@ describe("appointment search processor", () => {
   ])(
     "searches 9 times for a watch started %s, then asks to watch again",
     async (_when, startedAt) => {
-      const { runAt, watchService, searchVaccinationAppointments, sendMessage, askToWatchAgain } =
+      const { runAt, watchService, searchVaccinationAppointments, sendSlots, askToWatchAgain } =
         await setup({
           startedAt,
         });
@@ -99,7 +140,7 @@ describe("appointment search processor", () => {
       }
 
       expect(searchVaccinationAppointments).toHaveBeenCalledTimes(9);
-      expect(sendMessage).not.toHaveBeenCalled();
+      expect(sendSlots).not.toHaveBeenCalled();
       expect(askToWatchAgain.mock.calls).toEqual([["chat-1"]]);
       expect(await watchService.getWatches()).toEqual([]);
     }
@@ -117,7 +158,7 @@ describe("appointment search processor", () => {
   it.each([new SearchPausedError(), new Error("timeout")])(
     "keeps watching when the search fails: %p",
     async (error) => {
-      const { runAt, watchService, sendMessage } = await setup({
+      const { runAt, watchService, sendSlots } = await setup({
         search: async () => {
           throw error;
         },
@@ -125,23 +166,23 @@ describe("appointment search processor", () => {
 
       await runAt("2026-12-17T08:00:00.000Z");
 
-      expect(sendMessage).not.toHaveBeenCalled();
+      expect(sendSlots).not.toHaveBeenCalled();
       expect(await watchService.getWatches()).toHaveLength(1);
     }
   );
 
-  it("keeps the watch of a user who couldn't be reached, and still messages the others", async () => {
-    const { runAt, watchService, sendMessage } = await setup({
+  it("tries again at the next check when a user couldn't be reached", async () => {
+    const { runAt, sendSlots } = await setup({
       search: async () => [appointment],
       userIds: ["1", "2"],
     });
-    sendMessage.mockImplementationOnce(async () => {
+    sendSlots.mockImplementationOnce(async () => {
       throw new Error("Forbidden");
     });
 
-    await runAt("2026-12-17T07:00:00.000Z");
+    await runAt("2026-12-17T08:00:00.000Z");
+    await runAt("2026-12-17T12:00:00.000Z");
 
-    expect(sendMessage).toHaveBeenCalledTimes(2);
-    expect((await watchService.getWatches()).map(({ userId }) => userId)).toEqual(["1"]);
+    expect(sendSlots.mock.calls.map(([chatId]) => chatId)).toEqual(["chat-1", "chat-2", "chat-1"]);
   });
 });

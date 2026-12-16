@@ -5,6 +5,7 @@ export interface IClient {
   disconnect(): Promise<void>;
   setKey<T>(key: string, value: T, ttlSeconds?: number): Promise<void>;
   setKeyIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean>;
+  replaceKey<T>(key: string, value: T): Promise<void>;
   delKey(key: string): Promise<void>;
   getValue<T>(key: string): Promise<T | null>;
   getKeys(pattern: string): Promise<string[]>;
@@ -33,6 +34,11 @@ function createClient(): IClient {
   async function setKeyIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean> {
     const reply = await redisClient.set(key, JSON.stringify(value), "EX", ttlSeconds, "NX");
     return reply === "OK";
+  }
+
+  // Updates a key that still exists and keeps its expiry.
+  async function replaceKey<T>(key: string, value: T): Promise<void> {
+    await redisClient.set(key, JSON.stringify(value), "KEEPTTL", "XX");
   }
 
   async function delKey(key: string): Promise<void> {
@@ -64,6 +70,7 @@ function createClient(): IClient {
     disconnect,
     setKey,
     setKeyIfAbsent,
+    replaceKey,
     delKey,
     getValue,
     getKeys,
