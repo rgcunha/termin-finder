@@ -12,23 +12,23 @@ function setup() {
 }
 
 describe("watch service", () => {
-  it("starts a watch that ends after 7 days", async () => {
+  it("starts a watch that ends after 3 days", async () => {
     const { service } = setup();
 
     const watch = await service.startWatch(user);
 
-    expect(watch).toEqual({ userId: "1", chatId: "10", endsAt: "2026-12-23T09:00:00.000Z" });
+    expect(watch).toEqual({ userId: "1", chatId: "10", endsAt: "2026-12-19T09:00:00.000Z" });
     expect(await service.getWatches()).toEqual([watch]);
   });
 
-  it("restarts the 7 days, keeping one watch per user", async () => {
+  it("restarts the 3 days, keeping one watch per user", async () => {
     const { service, clock } = setup();
     await service.startWatch(user);
 
     clock.now = new Date("2026-12-18T09:00:00.000Z");
     const watch = await service.startWatch(user);
 
-    expect(watch.endsAt).toBe("2026-12-25T09:00:00.000Z");
+    expect(watch.endsAt).toBe("2026-12-21T09:00:00.000Z");
     expect(await service.getWatches()).toEqual([watch]);
   });
 
@@ -46,6 +46,6 @@ describe("watch service", () => {
 
     await service.startWatch(user);
 
-    expect([...redis.ttls.values()]).toEqual([8 * 24 * 60 * 60]);
+    expect([...redis.ttls.values()]).toEqual([4 * 24 * 60 * 60]);
   });
 });

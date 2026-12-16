@@ -77,35 +77,39 @@ describe("appointment search processor", () => {
   });
 
   it.each([
-    ["after the daily run", "2026-12-16T09:00:00.000Z"],
-    ["before the daily run", "2026-12-16T06:00:00.000Z"],
-  ])("searches 7 times for a watch started %s, then says it ended", async (_when, startedAt) => {
+    ["in the morning", "2026-12-16T07:30:00.000Z"],
+    ["between two runs", "2026-12-16T10:00:00.000Z"],
+    ["in the evening", "2026-12-16T21:00:00.000Z"],
+  ])("searches 9 times for a watch started %s, then says it ended", async (_when, startedAt) => {
     const { runAt, watchService, searchVaccinationAppointments, sendMessage } = await setup({
       startedAt,
     });
 
-    for (let day = 16; day <= 25; day++) {
-      const run = `2026-12-${day}T07:00:00.000Z`;
-      if (run > startedAt) await runAt(run);
+    for (let day = 16; day <= 22; day++) {
+      // 9:00, 13:00 and 18:00 in Berlin.
+      for (const hour of ["08", "12", "17"]) {
+        const run = `2026-12-${day}T${hour}:00:00.000Z`;
+        if (run > startedAt) await runAt(run);
+      }
     }
 
-    expect(searchVaccinationAppointments).toHaveBeenCalledTimes(7);
+    expect(searchVaccinationAppointments).toHaveBeenCalledTimes(9);
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage.mock.calls[0][1]).toContain("ended");
     expect(await watchService.getWatches()).toEqual([]);
   });
 
-  it("ends an overdue watch without searching", async () => {
+  it("ends a finished watch without searching", async () => {
     const { runAt, searchVaccinationAppointments, sendMessage } = await setup({});
 
-    await runAt("2026-12-24T07:00:00.000Z");
+    await runAt("2026-12-19T12:00:00.000Z");
 
     expect(searchVaccinationAppointments).not.toHaveBeenCalled();
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it.each([new SearchPausedError(), new Error("timeout")])(
-    "still ends finished watches when the search fails: %p",
+    "keeps watching when the search fails: %p",
     async (error) => {
       const { runAt, watchService, sendMessage } = await setup({
         search: async () => {
@@ -113,12 +117,10 @@ describe("appointment search processor", () => {
         },
       });
 
-      await runAt("2026-12-17T07:00:00.000Z");
-      expect(await watchService.getWatches()).toHaveLength(1);
+      await runAt("2026-12-17T08:00:00.000Z");
 
-      await runAt("2026-12-23T07:00:00.000Z");
-      expect(sendMessage).toHaveBeenCalledTimes(1);
-      expect(await watchService.getWatches()).toEqual([]);
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(await watchService.getWatches()).toHaveLength(1);
     }
   );
 

@@ -8,8 +8,8 @@ A Telegram bot (@TerminFinderBot) that finds free COVID-19 vaccination appointme
 | --------- | --------------------------------------------------------------------- |
 | `/start`  | Explains the bot                                                      |
 | `/termin` | Shows the earliest free slot at up to 3 practices, with booking links |
-| `/watch`  | Checks once a day for 7 days and sends a message either way           |
-| `/stop`   | Ends the daily check and deletes the user's data                      |
+| `/watch`  | Checks 3 times a day for 3 days and sends a message either way        |
+| `/stop`   | Ends the checks and deletes the user's data                           |
 
 The bot never books anything.
 
@@ -19,7 +19,7 @@ The project runs as two processes that share a Redis instance:
 
 - **Web app** (`src/index.ts`): receives bot commands from Telegram and answers them. `/watch` stores the user's chat ID and end date in Redis.
 - **Jobs worker** (`src/jobs/`): runs scheduled jobs with [Bull](https://github.com/OptimalBits/bull), a Redis-backed job queue.
-  - **Appointment search**, every day at 08:00 Berlin time: searches once for everyone watching, and not at all when nobody is.
+  - **Appointment search**, every day at 9:00, 13:00 and 18:00 Berlin time: searches once for everyone watching, and not at all when nobody is.
   - **Health check**, every minute: requests `URL/api/health`, to confirm the web app is reachable from outside.
 
 ### Limits on Doctolib requests

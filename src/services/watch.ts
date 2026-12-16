@@ -22,9 +22,11 @@ export type WatchServiceDeps = {
   now?: () => Date;
 };
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
-const WATCH_DAYS = 7;
-// The daily job ends watches. The extra day only matters when that job never runs.
+// When the jobs worker checks for everyone watching, in Berlin time.
+export const WATCH_HOURS = [9, 13, 18];
+export const WATCH_DAYS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// The jobs worker ends watches. The extra day only matters when it never runs.
 const WATCH_TTL_SECONDS = ((WATCH_DAYS + 1) * DAY_MS) / 1000;
 
 function createWatchService({
@@ -33,7 +35,7 @@ function createWatchService({
 }: WatchServiceDeps = {}): WatchService {
   const nsWatch = "termin-finder:watch";
 
-  // Starting again restarts the 7 days.
+  // Starting again restarts the 3 days.
   async function startWatch(user: User): Promise<Watch> {
     const endsAt = new Date(now().getTime() + WATCH_DAYS * DAY_MS).toISOString();
     const watch = { userId: user.id, chatId: user.chatId, endsAt };

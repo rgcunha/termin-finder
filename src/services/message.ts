@@ -16,6 +16,11 @@ export function formatDate(date: Date): string {
   return dateFormat.format(date).replace(",", "");
 }
 
+// Lists full hours, such as "9:00, 13:00 and 18:00".
+export function formatHours(hours: number[]): string {
+  return new Intl.ListFormat("en-GB").format(hours.map((hour) => `${hour}:00`));
+}
+
 function formatAppointment({ practiceName, start, url }: Appointment): string {
   const date = new Date(start);
   return `${practiceName}: ${formatDate(date)}, ${timeFormat.format(date)}\n${url}`;

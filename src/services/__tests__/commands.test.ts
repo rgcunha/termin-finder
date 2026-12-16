@@ -95,7 +95,10 @@ describe("/watch", () => {
   it("starts a watch and names its end date, without searching", async () => {
     const { commands, watchService, searchVaccinationAppointments } = setup();
 
-    expect(await commands.watch(user)).toContain("until Wed 23 Dec");
+    const reply = await commands.watch(user);
+
+    expect(reply).toContain("until Sat 19 Dec");
+    expect(reply).toContain("9:00, 13:00 and 18:00");
     expect(await watchService.getWatches()).toHaveLength(1);
     expect(searchVaccinationAppointments).not.toHaveBeenCalled();
   });

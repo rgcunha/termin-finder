@@ -6,8 +6,14 @@ import {
   SearchPausedError,
 } from "./appointment";
 import { errorMessage, logger } from "./logger";
-import { formatAppointments, formatDate } from "./message";
-import { watchService as defaultWatchService, type User, type WatchService } from "./watch";
+import { formatAppointments, formatDate, formatHours } from "./message";
+import {
+  watchService as defaultWatchService,
+  type User,
+  WATCH_DAYS,
+  WATCH_HOURS,
+  type WatchService,
+} from "./watch";
 
 export type CommandsDeps = {
   appointmentService?: AppointmentService;
@@ -35,8 +41,8 @@ function createCommands({
       "👋 I look for free COVID-19 vaccination appointments in Berlin, for people with public insurance.",
       [
         "/termin shows the next free slots",
-        "/watch checks once a day for 7 days and tells you when a slot is free",
-        "/stop ends the daily check and deletes your data",
+        `/watch checks ${WATCH_HOURS.length} times a day for ${WATCH_DAYS} days and tells you when a slot is free`,
+        "/stop ends the checks and deletes your data",
       ].join("\n"),
       "I never book anything: you get a link to book on Doctolib yourself.",
     ].join("\n\n");
@@ -50,7 +56,7 @@ function createCommands({
     try {
       const appointments = await appointmentService.searchVaccinationAppointments();
       if (appointments.length > 0) return formatAppointments(appointments);
-      return "No free slots right now. Send /watch and I'll check once a day for 7 days.";
+      return `No free slots right now. Send /watch and I'll keep checking for ${WATCH_DAYS} days.`;
     } catch (err) {
       if (err instanceof SearchPausedError) {
         return `Searches are paused for now. You can look on Doctolib yourself: ${SEARCH_URL}`;
@@ -63,7 +69,7 @@ function createCommands({
   async function watch(user: User): Promise<string> {
     const { endsAt } = await watchService.startWatch(user);
     const endDate = formatDate(new Date(endsAt));
-    return `👀 I'll check every morning until ${endDate} and message you when a slot is free. Send /stop to end this earlier.`;
+    return `👀 I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when a slot is free. Send /stop to end this earlier.`;
   }
 
   async function stop(user: User): Promise<string> {

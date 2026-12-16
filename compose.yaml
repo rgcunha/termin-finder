@@ -15,7 +15,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Runs the daily appointment search and health check.
+  # Runs the scheduled appointment search and health check.
   worker:
     image: termin-finder
     command: ["bun", "src/jobs/index.ts"]

@@ -3,7 +3,7 @@ import Queue from "bull";
 import { appointmentService } from "../services/appointment";
 import { sendMessage } from "../services/bot";
 import { logger } from "../services/logger";
-import { watchService } from "../services/watch";
+import { WATCH_HOURS, watchService } from "../services/watch";
 import createAppointmentSearchProcessor from "./processors/appointment-search";
 import createHealthCheckProcessor from "./processors/health";
 
@@ -15,8 +15,7 @@ export interface IWorker {
 type JobData = Record<string, unknown>;
 type Repeat = Queue.CronRepeatOptions;
 
-// Every morning at 8, Berlin time.
-const SEARCH_SCHEDULE: Repeat = { cron: "0 8 * * *", tz: "Europe/Berlin" };
+const SEARCH_SCHEDULE: Repeat = { cron: `0 ${WATCH_HOURS.join(",")} * * *`, tz: "Europe/Berlin" };
 
 function createWorker(): IWorker {
   const queues: Queue.Queue[] = [];
