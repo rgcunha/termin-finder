@@ -23,4 +23,13 @@ export const practices: Practice[] = [
     bookingUrl:
       "https://www.doctolib.de/allgemeinmedizin/berlin/manuela-guggenberger?pid=practice-604941",
   },
+  {
+    name: "Praxis am Naturkundemuseum (booster, BioNTech)",
+    purpose: "covid-vaccination",
+    practiceId: 815556,
+    agendaIds: [2613352],
+    visitMotiveId: 17432791,
+    bookingUrl:
+      "https://www.doctolib.de/praxis/berlin/praxis-am-naturkundemuseum?pid=practice-815556",
+  },
 ];
