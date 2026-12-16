@@ -1,8 +1,6 @@
 # Termin Finder
 
-A Telegram bot (@TerminFinderBot) that finds free flu vaccination appointments in Berlin on Doctolib, for people with public insurance. Written in TypeScript and run with [Bun](https://bun.com).
-
-> **Status:** the practice list in `src/config/practices.ts` is still empty, so searches fail until practices are added. See [Adding a practice](#adding-a-practice).
+A Telegram bot (@TerminFinderBot) that finds free COVID-19 vaccination appointments in Berlin on Doctolib, for people with public insurance. Written in TypeScript and run with [Bun](https://bun.com).
 
 ## Bot commands
 
@@ -70,7 +68,7 @@ Starting the web app points the bot's webhook at `URL`. Use a separate bot token
 
 Practices are listed by hand in `src/config/practices.ts`:
 
-1. Open the practice on Doctolib and choose the flu vaccination until the calendar appears.
+1. Open the practice on Doctolib and choose the COVID-19 vaccination until the calendar appears.
 2. In the browser's developer tools, find the `availabilities` request in the Network tab.
 3. Copy `practice_ids`, `agenda_ids` and `visit_motive_id` from its URL, and the address of the practice's page as `bookingUrl`.
 

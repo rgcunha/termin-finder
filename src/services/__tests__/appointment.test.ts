@@ -13,7 +13,7 @@ const now = new Date("2026-12-16T09:00:00.000Z");
 function practice(id: number): Practice {
   return {
     name: `Praxis ${id}`,
-    purpose: "flu-vaccination",
+    purpose: "covid-vaccination",
     practiceId: id,
     agendaIds: [id * 10],
     visitMotiveId: id * 100,

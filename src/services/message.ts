@@ -22,5 +22,7 @@ function formatAppointment({ practiceName, start, url }: Appointment): string {
 }
 
 export function formatAppointments(appointments: Appointment[]): string {
-  return ["📆 Free flu vaccination slots:", ...appointments.map(formatAppointment)].join("\n\n");
+  return ["📆 Free COVID-19 vaccination slots:", ...appointments.map(formatAppointment)].join(
+    "\n\n"
+  );
 }

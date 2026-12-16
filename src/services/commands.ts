@@ -32,7 +32,7 @@ function createCommands({
 }: CommandsDeps = {}): ICommands {
   async function start(): Promise<string> {
     return [
-      "👋 I look for free flu vaccination appointments in Berlin, for people with public insurance.",
+      "👋 I look for free COVID-19 vaccination appointments in Berlin, for people with public insurance.",
       [
         "/termin shows the next free slots",
         "/watch checks once a day for 7 days and tells you when a slot is free",

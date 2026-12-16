@@ -18,7 +18,7 @@ describe("formatAppointments", () => {
 
     expect(text).toBe(
       [
-        "📆 Free flu vaccination slots:",
+        "📆 Free COVID-19 vaccination slots:",
         "Praxis 1: Thu 17 Dec, 08:00\nhttps://example.test/1",
         "Praxis 2: Fri 18 Dec, 09:30\nhttps://example.test/2",
       ].join("\n\n")
