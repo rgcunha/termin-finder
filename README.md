@@ -4,12 +4,12 @@ A Telegram bot (@TerminFinderBot) that finds free COVID-19 vaccination appointme
 
 ## Bot commands
 
-| Command   | What it does                                                          |
-| --------- | --------------------------------------------------------------------- |
-| `/start`  | Explains the bot                                                      |
-| `/termin` | Shows the earliest free slot at up to 3 practices, with booking links |
-| `/watch`  | Checks 3 times a day for 3 days and sends new free slots              |
-| `/stop`   | Ends the checks and deletes the user's data                           |
+| Command   | What it does                                                  |
+| --------- | ------------------------------------------------------------- |
+| `/start`  | Explains the bot                                              |
+| `/termin` | Shows up to 3 free slots at each practice, with booking links |
+| `/watch`  | Checks 3 times a day for 3 days and sends new free slots      |
+| `/stop`   | Ends the checks and deletes the user's data                   |
 
 A watch runs for 3 days, because the bot can't know whether a user has booked. It only sends slots that differ from the last message, and each message has a button to stop. After 3 days the bot asks whether to keep checking for 3 more.
 
@@ -28,7 +28,7 @@ The project runs as two processes that share a Redis instance:
 
 Doctolib has no public API. The bot uses the request behind its booking calendar, which is undocumented and may change, so it asks as little as possible:
 
-- A search sends one request per practice, one after another, and only because a user asked for it.
+- A search sends one request per practice, or two when the next 5 days are full. It asks one practice at a time, and only because a user asked for it.
 - Each user can send `/termin` once a minute.
 - After a 403 or 429 response, all searches pause for 24 hours and the bot replies with a Doctolib link instead.
 - Requests identify themselves as `termin-finder-bot`.

@@ -8,7 +8,7 @@ import createWatchService from "../watch";
 const user = { id: "1", chatId: "10" };
 const appointment: Appointment = {
   practiceName: "Praxis 1",
-  start: "2026-12-17T08:00:00.000+01:00",
+  starts: ["2026-12-17T08:00:00.000+01:00"],
   url: "https://example.test/1",
 };
 

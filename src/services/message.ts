@@ -21,9 +21,13 @@ export function formatHours(hours: number[]): string {
   return new Intl.ListFormat("en-GB").format(hours.map((hour) => `${hour}:00`));
 }
 
-function formatAppointment({ practiceName, start, url }: Appointment): string {
+function formatSlot(start: string): string {
   const date = new Date(start);
-  return `${practiceName}: ${formatDate(date)}, ${timeFormat.format(date)}\n${url}`;
+  return `• ${formatDate(date)}, ${timeFormat.format(date)}`;
+}
+
+function formatAppointment({ practiceName, starts, url }: Appointment): string {
+  return [practiceName, ...starts.map(formatSlot), url].join("\n");
 }
 
 export function formatAppointments(appointments: Appointment[]): string {

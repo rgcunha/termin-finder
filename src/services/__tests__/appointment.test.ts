@@ -68,25 +68,48 @@ describe("searchVaccinationAppointments", () => {
     expect(await service.searchVaccinationAppointments()).toEqual([
       {
         practiceName: "Praxis 1",
-        start: "2026-12-17T08:00:00.000+01:00",
+        starts: ["2026-12-17T08:00:00.000+01:00"],
         url: "https://example.test/1",
       },
     ]);
   });
 
-  it("returns the earliest slot of each practice, soonest first", async () => {
+  it("returns the practice with the earliest slot first", async () => {
     const { service } = setup({
-      1: results([["2026-12-18T09:00:00.000+01:00", "2026-12-18T08:00:00.000+01:00"]]),
-      2: results([["2026-12-17T08:00:00.000+01:00", "2026-12-17T08:05:00.000+01:00"]]),
+      1: results([["2026-12-18T08:00:00.000+01:00"]]),
+      2: results([["2026-12-17T08:00:00.000+01:00"]]),
       3: results([]),
     });
 
     const appointments = await service.searchVaccinationAppointments();
 
-    expect(appointments.map(({ practiceName, start }) => [practiceName, start])).toEqual([
-      ["Praxis 2", "2026-12-17T08:00:00.000+01:00"],
-      ["Praxis 1", "2026-12-18T08:00:00.000+01:00"],
-    ]);
+    expect(appointments.map(({ practiceName }) => practiceName)).toEqual(["Praxis 2", "Praxis 1"]);
+  });
+
+  it.each([
+    [
+      "the first and last of the first free day, and the first of the next free day",
+      [[], ["17T08", "17T09", "17T10", "17T18"], [], ["19T09", "19T10"]],
+      ["17T08", "17T18", "19T09"],
+    ],
+    [
+      "the earliest others when only one day is free",
+      [["17T08", "17T09", "17T10", "17T18"]],
+      ["17T08", "17T09", "17T18"],
+    ],
+    [
+      "the earliest others when the first day has one slot",
+      [["17T08"], ["18T09", "18T10", "18T11"]],
+      ["17T08", "18T09", "18T10"],
+    ],
+    ["all slots when there are fewer than 3", [["17T08"], ["18T09"]], ["17T08", "18T09"]],
+  ])("picks %s", async (_what, days, expected) => {
+    const toSlot = (short: string) => `2026-12-${short}:00:00.000+01:00`;
+    const { service } = setup({ 1: results(days.map((day) => day.map(toSlot))) });
+
+    const [appointment] = await service.searchVaccinationAppointments();
+
+    expect(appointment.starts).toEqual(expected.map(toSlot));
   });
 
   it("returns at most 3 practices", async () => {
@@ -96,12 +119,38 @@ describe("searchVaccinationAppointments", () => {
     expect(await service.searchVaccinationAppointments()).toHaveLength(3);
   });
 
-  it("uses the next slot when the searched days are full", async () => {
-    const { service } = setup({ 1: results([[], []], "2026-12-29T08:00:00.000+01:00") });
+  it("searches again from the next free slot when the first days are full", async () => {
+    const { service, searchAvailabilities } = setup({
+      1: results([[], []], "2027-01-05T08:45:00.000+01:00"),
+    });
+    searchAvailabilities.mockImplementationOnce(async () =>
+      results([[], []], "2027-01-05T08:45:00.000+01:00")
+    );
+    searchAvailabilities.mockImplementationOnce(async () =>
+      results([["2027-01-05T08:45:00.000+01:00", "2027-01-05T11:00:00.000+01:00"]])
+    );
 
-    const appointments = await service.searchVaccinationAppointments();
+    const [appointment] = await service.searchVaccinationAppointments();
 
-    expect(appointments.map(({ start }) => start)).toEqual(["2026-12-29T08:00:00.000+01:00"]);
+    expect(searchAvailabilities.mock.calls.map(([params]) => params.startDateTime)).toEqual([
+      "2026-12-16T09:00:00.000Z",
+      "2027-01-05T07:45:00.000Z",
+    ]);
+    expect(appointment.starts).toEqual([
+      "2027-01-05T08:45:00.000+01:00",
+      "2027-01-05T11:00:00.000+01:00",
+    ]);
+  });
+
+  it("falls back to the next free slot and searches at most twice", async () => {
+    const { service, searchAvailabilities } = setup({
+      1: results([[], []], "2027-01-05T08:45:00.000+01:00"),
+    });
+
+    const [appointment] = await service.searchVaccinationAppointments();
+
+    expect(searchAvailabilities).toHaveBeenCalledTimes(2);
+    expect(appointment.starts).toEqual(["2027-01-05T08:45:00.000+01:00"]);
   });
 
   it("survives one failing practice", async () => {
