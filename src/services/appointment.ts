@@ -1,112 +1,80 @@
 import {
-  type Agenda,
-  type AvailabilitySearchParams,
   type AvailabilitySearchResults,
-  client as doctolibClient,
+  client as defaultDoctolibClient,
+  type IClient as IDoctolibClient,
 } from "../clients/doctolib";
+import { practices as defaultPractices, type Practice } from "../config/practices";
+import { errorMessage, logger } from "./logger";
 
 export type Appointment = {
-  placeName: string;
-  date: string | null;
+  practiceName: string;
+  start: string;
   url: string;
 };
 
 export type AppointmentService = {
-  searchDentistAppointments(startDate: string): Promise<Appointment[]>;
-  searchVaccinationAppointments(startDate: string): Promise<Appointment[]>;
+  searchVaccinationAppointments(): Promise<Appointment[]>;
 };
 
-function createAppointmentService(): AppointmentService {
-  function isValidAgenda(agenda: Agenda, practiceIds: number[]): boolean {
-    return (
-      agenda.booking_disabled === false &&
-      agenda.booking_temporary_disabled === false &&
-      practiceIds.some((practiceId) => agenda.visit_motive_ids_by_practice_id[practiceId])
-    );
+export type AppointmentServiceDeps = {
+  doctolibClient?: IDoctolibClient;
+  practices?: Practice[];
+  now?: () => Date;
+};
+
+const MAX_APPOINTMENTS = 3;
+const DAYS_PER_SEARCH = 5;
+
+function createAppointmentService({
+  doctolibClient = defaultDoctolibClient,
+  practices = defaultPractices,
+  now = () => new Date(),
+}: AppointmentServiceDeps = {}): AppointmentService {
+  function getSlots({ availabilities, next_slot }: AvailabilitySearchResults): string[] {
+    const slots = availabilities.flatMap((availability) => availability.slots);
+    // Doctolib names the next free slot when the searched days are full.
+    return slots.length === 0 && next_slot ? [next_slot] : slots;
   }
 
-  function getAgendaIds(agendas: Agenda[], practiceIds: number[]): number[] {
-    return agendas
-      .filter((agenda) => isValidAgenda(agenda, practiceIds))
-      .map((agenda) => agenda.id);
-  }
-
-  function getNextAvailableDate(searchResults: AvailabilitySearchResults): string | null {
-    if (searchResults.total > 0) return searchResults.availabilities[0].date;
-    if (searchResults.next_slot) return searchResults.next_slot;
-    return null;
-  }
-
-  async function searchNextAvailableDate(
-    agendaIds: number[],
-    visitMotiveIds: number[],
-    practiceIds: number[],
-    startDate: string
-  ): Promise<string | null> {
-    const searchParams: AvailabilitySearchParams = {
-      startDate,
-      visitMotiveIds,
-      agendaIds,
+  async function searchPractice(practice: Practice): Promise<Appointment[]> {
+    const searchResults = await doctolibClient.searchAvailabilities({
+      startDateTime: now().toISOString(),
+      visitMotiveId: practice.visitMotiveId,
+      agendaIds: practice.agendaIds,
+      practiceId: practice.practiceId,
       insuranceSector: "public",
-      practiceIds,
-      limit: 3,
-    };
-    const searchResults = await doctolibClient.searchAvailabilities(searchParams);
-    return getNextAvailableDate(searchResults);
+      limit: DAYS_PER_SEARCH,
+    });
+    return getSlots(searchResults).map((start) => ({
+      practiceName: practice.name,
+      start,
+      url: practice.bookingUrl,
+    }));
   }
 
-  async function searchAppointments(
-    providerId: string,
-    practiceIds: number[],
-    startDate: string
-  ): Promise<Appointment[]> {
-    const provider = await doctolibClient.getHealthProvider(providerId);
-    const { places } = provider.data;
+  // Returns the earliest free slots across all practices, asking one practice at a time.
+  async function searchVaccinationAppointments(): Promise<Appointment[]> {
+    if (practices.length === 0) throw new Error("No practices configured");
 
-    const appointments = await Promise.all(
-      practiceIds.map(async (practiceId) => {
-        const { visit_motives: visitMotives, agendas } = provider.data;
-        const visitMotiveIds = visitMotives.map((visitMotive) => visitMotive.id);
-        const agendaIds = getAgendaIds(agendas, [practiceId]);
-        const date = await searchNextAvailableDate(
-          agendaIds,
-          visitMotiveIds,
-          [practiceId],
-          startDate
-        );
-        const url = `https://www.doctolib.de/institut/berlin/${providerId}?pid=practice-${practiceId}`;
-        const place = places.find(({ practice_ids }) => practice_ids.includes(practiceId));
-        return { placeName: place?.name as string, date, url };
-      })
-    );
-    return appointments;
-  }
+    const appointments: Appointment[] = [];
+    let failed = 0;
+    for (const practice of practices) {
+      try {
+        appointments.push(...(await searchPractice(practice)));
+      } catch (err) {
+        failed += 1;
+        logger.warn(`Search failed for ${practice.name}`, { error: errorMessage(err) });
+      }
+    }
+    if (failed === practices.length) throw new Error("Search failed for every practice");
 
-  async function searchVaccinationAppointments(startDate: string): Promise<Appointment[]> {
-    const providerId = "ciz-berlin-berlin";
-    const practiceIds = [
-      158431, // Arena Berlin,
-      158434, // Messe Berlin/ Halle 21,
-      158437, // Erika-Heß-Eisstadion,
-      158435, // Velodrom Berlin,
-      158436, // Flughafen Tegel,
-      191611, // Flughafen Tempelhof (Moderna)
-      191612, // Flughafen Tegel (Moderna)
-    ];
-    const appointments = await searchAppointments(providerId, practiceIds, startDate);
-    return appointments;
-  }
-
-  async function searchDentistAppointments(startDate: string): Promise<Appointment[]> {
-    const providerId = "medeco-braunschweig";
-    const practiceIds = [141331];
-    const appointments = await searchAppointments(providerId, practiceIds, startDate);
-    return appointments;
+    return appointments
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+      .slice(0, MAX_APPOINTMENTS);
   }
 
   return {
     searchVaccinationAppointments,
-    searchDentistAppointments,
   };
 }
 

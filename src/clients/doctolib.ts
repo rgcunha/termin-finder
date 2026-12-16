@@ -1,20 +1,19 @@
 import axios from "axios";
+import { version } from "../../package.json";
 
 export type AvailabilitySearchParams = {
-  startDate: string;
-  visitMotiveIds: number[];
+  startDateTime: string;
+  visitMotiveId: number;
   agendaIds: number[];
   insuranceSector: "public" | "private";
-  practiceIds: number[];
+  practiceId: number;
   limit: number;
 };
 
 export type AvailabilitySearchResults = {
   availabilities: Availability[];
   total: number;
-  reason: string;
-  message: string;
-  next_slot?: string;
+  next_slot: string | null;
 };
 
 export type Availability = {
@@ -22,108 +21,54 @@ export type Availability = {
   slots: string[];
 };
 
-export type Practicioner = Record<string, unknown>;
-export type Profile = Record<string, unknown>;
-export type Speciality = Record<string, unknown>;
-export type VisitMotiveCategory = Record<string, unknown>;
-export type Place = {
-  id: string;
-  practice_ids: number[];
-  city: string;
-  name: string;
-};
-export type Agenda = {
-  anonymous: boolean;
-  booking_disabled: boolean;
-  booking_temporary_disabled: boolean;
-  equipment_temporary_disabled: boolean;
-  id: number;
-  insurance_sector_enabled: boolean;
-  landline_number: string;
-  organization_id: number;
-  practice_id: number;
-  practicioner_id: number;
-  speciality_id: number;
-  visit_motive_ids: number[];
-  visit_motive_ids_by_practice_id: Record<number, number[]>;
-  visit_motive_ids_only_for_doctors: number[];
-};
-
-export type VisitMotive = {
-  id: number;
-};
-
-export type HealthProvider = {
-  data: {
-    agendas: Agenda[];
-    availabilities_preview_compatible: boolean;
-    has_new_patient_rule: boolean;
-    places: Place[];
-    practicioners: Practicioner[];
-    profile: Profile;
-    specialities: Speciality[];
-    vaccination_center: boolean;
-    visit_motive_categories: VisitMotiveCategory[];
-    visit_motives: VisitMotive[];
-  };
-};
-
 export interface IClient {
-  searchAvailabilities({
-    startDate,
-    visitMotiveIds,
-    agendaIds,
-    insuranceSector,
-    practiceIds,
-    limit,
-  }: AvailabilitySearchParams): Promise<AvailabilitySearchResults>;
-  getHealthProvider(providerId: string): Promise<HealthProvider>;
+  searchAvailabilities(params: AvailabilitySearchParams): Promise<AvailabilitySearchResults>;
 }
 
-function createClient(): IClient {
-  const httpClient = axios.create({ timeout: 10_000 });
-  const baseUrl = process.env.DOCTOLIB_API_URL as string;
+// Doctolib refused the request, so no more should be sent for a while.
+export class DoctolibBlockedError extends Error {
+  constructor(status: number) {
+    super(`Doctolib refused the request with status code ${status}`);
+    this.name = "DoctolibBlockedError";
+  }
+}
 
-  async function sendRequest(url: string, params?: Record<string, unknown>) {
+function createClient(baseUrl = process.env.DOCTOLIB_API_URL as string): IClient {
+  const httpClient = axios.create({
+    timeout: 10_000,
+    headers: { "User-Agent": `termin-finder-bot/${version}` },
+  });
+
+  async function searchAvailabilities({
+    startDateTime,
+    visitMotiveId,
+    agendaIds,
+    insuranceSector,
+    practiceId,
+    limit,
+  }: AvailabilitySearchParams): Promise<AvailabilitySearchResults> {
+    const url = `${baseUrl}/search/availabilities.json`;
+    const params = {
+      telehealth: false,
+      limit,
+      start_date_time: startDateTime,
+      visit_motive_id: visitMotiveId,
+      agenda_ids: agendaIds.join("-"),
+      insurance_sector: insuranceSector,
+      practice_ids: practiceId,
+    };
     try {
       const axiosResponse = await httpClient.get(url, { params });
       return axiosResponse.data;
     } catch (err) {
-      console.log(err);
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      if (status === 403 || status === 429) throw new DoctolibBlockedError(status);
       throw err;
     }
   }
 
-  function searchAvailabilities({
-    startDate,
-    visitMotiveIds,
-    agendaIds,
-    insuranceSector,
-    practiceIds,
-    limit,
-  }: AvailabilitySearchParams): Promise<AvailabilitySearchResults> {
-    const path = "availabilities";
-    const url = `${baseUrl}/${path}.json`;
-    const params = {
-      start_date: startDate,
-      visit_motive_ids: visitMotiveIds.join("-"),
-      agenda_ids: agendaIds.join("-"),
-      insurance_sector: insuranceSector,
-      practice_ids: practiceIds.join("-"),
-      limit,
-    };
-    return sendRequest(url, params);
-  }
-
-  function getHealthProvider(providerId: string): Promise<HealthProvider> {
-    const path = `booking/${providerId}`;
-    const url = `${baseUrl}/${path}.json`;
-    return sendRequest(url);
-  }
-
   return {
     searchAvailabilities,
-    getHealthProvider,
   };
 }
 
