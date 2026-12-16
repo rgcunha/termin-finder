@@ -15,20 +15,20 @@ const appointment: Appointment = {
 // Starts one watch per user at `startedAt`; jobs run at whatever time `clock.now` is set to.
 async function setup({
   search = async () => [],
-  userIds = ["1"],
+  chatIds = ["1"],
   startedAt = "2026-12-16T09:00:00.000Z",
 }: {
   search?: () => Promise<Appointment[]>;
-  userIds?: string[];
+  chatIds?: string[];
   startedAt?: string;
 }) {
   const clock = { now: new Date(startedAt) };
   const now = () => clock.now;
   const watchService = createWatchService({ redisClient: createFakeRedis().client, now });
-  for (const id of userIds) await watchService.startWatch({ id, chatId: `chat-${id}` });
+  for (const id of chatIds) await watchService.startWatch(id);
 
   const searchVaccinationAppointments = mock(search);
-  const sendSlots = mock(async (_chatId: string, _text: string) => {});
+  const sendSlots = mock(async (_chatId: string, _appointments: Appointment[]) => {});
   const askToWatchAgain = mock(async (_chatId: string) => {});
   const processor = createAppointmentSearchProcessor({
     appointmentService: { searchVaccinationAppointments },
@@ -48,7 +48,7 @@ async function setup({
 
 describe("appointment search processor", () => {
   it("doesn't search when nobody is watching", async () => {
-    const { runAt, searchVaccinationAppointments } = await setup({ userIds: [] });
+    const { runAt, searchVaccinationAppointments } = await setup({ chatIds: [] });
 
     await runAt("2026-12-17T07:00:00.000Z");
 
@@ -58,14 +58,14 @@ describe("appointment search processor", () => {
   it("searches once for all watchers, messages each and keeps watching", async () => {
     const { runAt, watchService, searchVaccinationAppointments, sendSlots } = await setup({
       search: async () => [appointment],
-      userIds: ["1", "2"],
+      chatIds: ["1", "2"],
     });
 
     await runAt("2026-12-17T08:00:00.000Z");
 
     expect(searchVaccinationAppointments).toHaveBeenCalledTimes(1);
-    expect(sendSlots.mock.calls.map(([chatId]) => chatId)).toEqual(["chat-1", "chat-2"]);
-    expect(sendSlots.mock.calls[0][1]).toContain("Praxis 1");
+    expect(sendSlots.mock.calls.map(([chatId]) => chatId)).toEqual(["1", "2"]);
+    expect(sendSlots.mock.calls[0][1]).toEqual([appointment]);
     expect(await watchService.getWatches()).toHaveLength(2);
   });
 
@@ -106,7 +106,7 @@ describe("appointment search processor", () => {
     await runAt("2026-12-17T08:00:00.000Z");
     await runAt("2026-12-19T12:00:00.000Z");
 
-    expect(askToWatchAgain.mock.calls).toEqual([["chat-1"]]);
+    expect(askToWatchAgain.mock.calls).toEqual([["1"]]);
     expect(await watchService.getWatches()).toEqual([]);
   });
 
@@ -157,7 +157,7 @@ describe("appointment search processor", () => {
 
       expect(searchVaccinationAppointments).toHaveBeenCalledTimes(9);
       expect(sendSlots).not.toHaveBeenCalled();
-      expect(askToWatchAgain.mock.calls).toEqual([["chat-1"]]);
+      expect(askToWatchAgain.mock.calls).toEqual([["1"]]);
       expect(await watchService.getWatches()).toEqual([]);
     }
   );
@@ -190,7 +190,7 @@ describe("appointment search processor", () => {
   it("tries again at the next check when a user couldn't be reached", async () => {
     const { runAt, sendSlots } = await setup({
       search: async () => [appointment],
-      userIds: ["1", "2"],
+      chatIds: ["1", "2"],
     });
     sendSlots.mockImplementationOnce(async () => {
       throw new Error("Forbidden");
@@ -199,6 +199,6 @@ describe("appointment search processor", () => {
     await runAt("2026-12-17T08:00:00.000Z");
     await runAt("2026-12-17T12:00:00.000Z");
 
-    expect(sendSlots.mock.calls.map(([chatId]) => chatId)).toEqual(["chat-1", "chat-2", "chat-1"]);
+    expect(sendSlots.mock.calls.map(([chatId]) => chatId)).toEqual(["1", "2", "1"]);
   });
 });

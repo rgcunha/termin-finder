@@ -9,7 +9,6 @@ import { errorMessage, logger } from "./logger";
 import { formatAppointments, formatDate, formatHours } from "./message";
 import {
   watchService as defaultWatchService,
-  type User,
   WATCH_DAYS,
   WATCH_HOURS,
   type WatchService,
@@ -24,9 +23,9 @@ export type CommandsDeps = {
 // Each command returns the text to reply with.
 export interface ICommands {
   start(): Promise<string>;
-  termin(user: User): Promise<string>;
-  watch(user: User): Promise<string>;
-  stop(user: User): Promise<string>;
+  termin(chatId: string): Promise<string>;
+  watch(chatId: string): Promise<string>;
+  stop(chatId: string): Promise<string>;
 }
 
 const COOLDOWN_SECONDS = 60;
@@ -48,8 +47,8 @@ function createCommands({
     ].join("\n\n");
   }
 
-  async function termin(user: User): Promise<string> {
-    const cooldownKey = `termin-finder:cooldown:${user.id}`;
+  async function termin(chatId: string): Promise<string> {
+    const cooldownKey = `termin-finder:cooldown:${chatId}`;
     if (!(await redisClient.setKeyIfAbsent(cooldownKey, true, COOLDOWN_SECONDS))) {
       return "You can search once a minute. Please try again in a moment.";
     }
@@ -66,14 +65,14 @@ function createCommands({
     }
   }
 
-  async function watch(user: User): Promise<string> {
-    const { endsAt } = await watchService.startWatch(user);
+  async function watch(chatId: string): Promise<string> {
+    const { endsAt } = await watchService.startWatch(chatId);
     const endDate = formatDate(new Date(endsAt));
     return `👀 I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when there are new free slots. Send /stop to end this earlier.`;
   }
 
-  async function stop(user: User): Promise<string> {
-    await watchService.stopWatch(user.id);
+  async function stop(chatId: string): Promise<string> {
+    await watchService.stopWatch(chatId);
     return "Stopped. I no longer check for you, and your data is deleted.";
   }
 

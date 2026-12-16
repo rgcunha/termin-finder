@@ -1,13 +1,12 @@
 import type Queue from "bull";
 import type { Appointment, AppointmentService } from "../../services/appointment";
 import { errorMessage, logger } from "../../services/logger";
-import { formatAppointments } from "../../services/message";
 import type { Watch, WatchService } from "../../services/watch";
 
 export type AppointmentSearchDeps = {
   appointmentService: AppointmentService;
   watchService: Pick<WatchService, "getWatches" | "endWatch" | "rememberSlots">;
-  sendSlots: (chatId: string, text: string) => Promise<void>;
+  sendSlots: (chatId: string, appointments: Appointment[]) => Promise<void>;
   askToWatchAgain: (chatId: string) => Promise<void>;
   now?: () => Date;
 };
@@ -40,7 +39,7 @@ function createAppointmentSearchProcessor({
     );
     const newSlots = slots.filter((slot) => !watch.sentSlots.includes(slot));
     if (newSlots.length === 0) return;
-    await sendSlots(watch.chatId, formatAppointments(appointments));
+    await sendSlots(watch.chatId, appointments);
     await watchService.rememberSlots(watch, newSlots);
   }
 

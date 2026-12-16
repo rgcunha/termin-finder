@@ -11,7 +11,7 @@ export function createFakeRedis() {
   > = {
     async setKey(key, value, ttlSeconds) {
       values.set(key, JSON.stringify(value));
-      if (ttlSeconds) ttls.set(key, ttlSeconds);
+      ttls.set(key, ttlSeconds);
     },
     async setKeyIfAbsent(key, value, ttlSeconds) {
       if (values.has(key)) return false;
@@ -19,7 +19,7 @@ export function createFakeRedis() {
       return true;
     },
     async replaceKey(key, value) {
-      if (values.has(key)) await client.setKey(key, value);
+      if (values.has(key)) values.set(key, JSON.stringify(value));
     },
     async delKey(key) {
       values.delete(key);

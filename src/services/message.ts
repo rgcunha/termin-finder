@@ -1,15 +1,16 @@
 import type { Appointment } from "./appointment";
+import { TIME_ZONE } from "./watch";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
   month: "short",
-  timeZone: "Europe/Berlin",
+  timeZone: TIME_ZONE,
 });
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "Europe/Berlin",
+  timeZone: TIME_ZONE,
 });
 
 export function formatDate(date: Date): string {

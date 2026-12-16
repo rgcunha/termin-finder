@@ -13,7 +13,6 @@ const now = new Date("2026-12-16T09:00:00.000Z");
 function practice(id: number): Practice {
   return {
     name: `Praxis ${id}`,
-    purpose: "covid-vaccination",
     practiceId: id,
     agendaIds: [id * 10],
     visitMotiveId: id * 100,
@@ -121,13 +120,10 @@ describe("searchVaccinationAppointments", () => {
 
   it("searches again from the next free slot when the first days are full", async () => {
     const { service, searchAvailabilities } = setup({
-      1: results([[], []], "2027-01-05T08:45:00.000+01:00"),
+      1: results([["2027-01-05T08:45:00.000+01:00", "2027-01-05T11:00:00.000+01:00"]]),
     });
     searchAvailabilities.mockImplementationOnce(async () =>
       results([[], []], "2027-01-05T08:45:00.000+01:00")
-    );
-    searchAvailabilities.mockImplementationOnce(async () =>
-      results([["2027-01-05T08:45:00.000+01:00", "2027-01-05T11:00:00.000+01:00"]])
     );
 
     const [appointment] = await service.searchVaccinationAppointments();
@@ -185,7 +181,7 @@ describe("searchVaccinationAppointments", () => {
   it("stops a running search when another one was refused", async () => {
     const { service, searchAvailabilities, redis } = setup({ 1: results([]), 2: results([]) });
     searchAvailabilities.mockImplementationOnce(async () => {
-      await redis.client.setKey("termin-finder:search-paused", true);
+      await redis.client.setKey("termin-finder:search-paused", true, 60);
       return results([]);
     });
 

@@ -3,7 +3,7 @@ import Redis from "ioredis";
 export interface IClient {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
-  setKey<T>(key: string, value: T, ttlSeconds?: number): Promise<void>;
+  setKey<T>(key: string, value: T, ttlSeconds: number): Promise<void>;
   setKeyIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean>;
   replaceKey<T>(key: string, value: T): Promise<void>;
   delKey(key: string): Promise<void>;
@@ -25,9 +25,8 @@ function createClient(): IClient {
     return redisClient.disconnect();
   }
 
-  async function setKey<T>(key: string, value: T, ttlSeconds?: number): Promise<void> {
-    if (ttlSeconds) await redisClient.set(key, JSON.stringify(value), "EX", ttlSeconds);
-    else await redisClient.set(key, JSON.stringify(value));
+  async function setKey<T>(key: string, value: T, ttlSeconds: number): Promise<void> {
+    await redisClient.set(key, JSON.stringify(value), "EX", ttlSeconds);
   }
 
   // Returns whether the key was set.

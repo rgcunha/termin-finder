@@ -5,7 +5,7 @@ import { type Appointment, SearchPausedError } from "../appointment";
 import createCommands from "../commands";
 import createWatchService from "../watch";
 
-const user = { id: "1", chatId: "10" };
+const chatId = "1";
 const appointment: Appointment = {
   practiceName: "Praxis 1",
   starts: ["2026-12-17T08:00:00.000+01:00"],
@@ -40,7 +40,7 @@ describe("/termin", () => {
   it("replies with the slots found", async () => {
     const { commands } = setup(async () => [appointment]);
 
-    const reply = await commands.termin(user);
+    const reply = await commands.termin(chatId);
 
     expect(reply).toContain("Praxis 1");
     expect(reply).toContain("https://example.test/1");
@@ -49,7 +49,7 @@ describe("/termin", () => {
   it("suggests /watch when there are no slots", async () => {
     const { commands } = setup();
 
-    const reply = await commands.termin(user);
+    const reply = await commands.termin(chatId);
 
     expect(reply).toContain("No free slots");
     expect(reply).toContain("/watch");
@@ -58,13 +58,13 @@ describe("/termin", () => {
   it("allows one search per minute for each user", async () => {
     const { commands, searchVaccinationAppointments, redis } = setup();
 
-    await commands.termin(user);
-    const reply = await commands.termin(user);
+    await commands.termin(chatId);
+    const reply = await commands.termin(chatId);
     expect(reply).toContain("once a minute");
     expect(searchVaccinationAppointments).toHaveBeenCalledTimes(1);
     expect([...redis.ttls.values()]).toEqual([60]);
 
-    await commands.termin({ id: "2", chatId: "20" });
+    await commands.termin("2");
     expect(searchVaccinationAppointments).toHaveBeenCalledTimes(2);
   });
 
@@ -73,7 +73,7 @@ describe("/termin", () => {
       throw new SearchPausedError();
     });
 
-    const reply = await commands.termin(user);
+    const reply = await commands.termin(chatId);
 
     expect(reply).toContain("paused");
     expect(reply).toContain(SEARCH_URL);
@@ -84,7 +84,7 @@ describe("/termin", () => {
       throw new Error("timeout");
     });
 
-    const reply = await commands.termin(user);
+    const reply = await commands.termin(chatId);
 
     expect(reply).toContain("didn't work");
     expect(reply).toContain(SEARCH_URL);
@@ -95,7 +95,7 @@ describe("/watch", () => {
   it("starts a watch and names its end date, without searching", async () => {
     const { commands, watchService, searchVaccinationAppointments } = setup();
 
-    const reply = await commands.watch(user);
+    const reply = await commands.watch(chatId);
 
     expect(reply).toContain("until Sat 19 Dec");
     expect(reply).toContain("9:00, 13:00 and 18:00");
@@ -107,9 +107,9 @@ describe("/watch", () => {
 describe("/stop", () => {
   it("ends the watch", async () => {
     const { commands, watchService } = setup();
-    await commands.watch(user);
+    await commands.watch(chatId);
 
-    expect(await commands.stop(user)).toContain("deleted");
+    expect(await commands.stop(chatId)).toContain("deleted");
     expect(await watchService.getWatches()).toEqual([]);
   });
 });

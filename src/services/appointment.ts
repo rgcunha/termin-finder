@@ -101,7 +101,6 @@ function createAppointmentService({
     if (practices.length === 0) throw new Error("No practices configured");
 
     const appointments: Appointment[] = [];
-    let paused = false;
     let failed = 0;
     for (const practice of practices) {
       try {
@@ -110,16 +109,16 @@ function createAppointmentService({
           appointments.push({ practiceName: practice.name, starts, url: practice.bookingUrl });
         }
       } catch (err) {
-        paused = err instanceof SearchPausedError;
-        if (paused) break;
+        if (err instanceof SearchPausedError) {
+          if (appointments.length === 0) throw err;
+          break;
+        }
         failed += 1;
         logger.warn(`Search failed for ${practice.name}`, { error: errorMessage(err) });
       }
     }
-    if (appointments.length === 0) {
-      if (paused) throw new SearchPausedError();
-      if (failed > 0)
-        throw new Error(`Search failed for ${failed} of ${practices.length} practices`);
+    if (appointments.length === 0 && failed > 0) {
+      throw new Error(`Search failed for ${failed} of ${practices.length} practices`);
     }
 
     return appointments.sort((a, b) => byTime(a.starts[0], b.starts[0])).slice(0, MAX_PRACTICES);
