@@ -52,7 +52,7 @@ function createCommands({
     return redisClient.setKeyIfAbsent(cooldownKey, true, COOLDOWN_SECONDS);
   }
 
-  async function searchAppointments(): Promise<string> {
+  async function getSearchReply(): Promise<string> {
     const appointments = await appointmentService.searchVaccinationAppointments();
     if (appointments.length > 0) return formatAppointments(appointments);
     return `No free slots right now. Send /watch and I'll keep checking for ${WATCH_DAYS} days.`;
@@ -70,7 +70,7 @@ function createCommands({
     const canSearch = await startCooldown(chatId);
     if (!canSearch) return "You can search once a minute. Please try again in a moment.";
     try {
-      return await searchAppointments();
+      return await getSearchReply();
     } catch (err) {
       return explainFailure(err);
     }
