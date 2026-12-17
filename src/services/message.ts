@@ -1,4 +1,5 @@
-import type { PreventiveService } from "../config/preventive-services";
+import type { AgeGroup, Coverage, Period } from "../clients/health-profile";
+import { type PreventiveService, preventiveServices } from "../config/preventive-services";
 import type { Appointment } from "./appointment";
 import { TIME_ZONE } from "./watch";
 
@@ -38,4 +39,44 @@ export function formatAppointments(
   appointments: Appointment[]
 ): string {
   return [`📆 ${name}: free slots`, ...appointments.map(formatAppointment)].join("\n\n");
+}
+
+const ageGroupNames: Record<AgeGroup, string> = {
+  "18-34": "18–34",
+  "35-59": "35–59",
+  "60-74": "60–74",
+  "75+": "75 or older",
+};
+
+// Dates without a time, such as "2026-12-17", are read as midnight UTC.
+const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+
+// "2027" stays as it is; "2027-H1" becomes "January 2027" and "2027-H2" "July 2027".
+function formatPeriod(period: Period): string {
+  const [year, half] = period.split("-");
+  if (!half) return year;
+  return `${half === "H1" ? "January" : "July"} ${year}`;
+}
+
+// Says only what insurance covers: the bot gives no medical advice.
+function formatCoverage({ coveredNow, coveredFrom, coveredFromAge }: Coverage): string {
+  if (coveredNow) return "covered now";
+  if (coveredFrom) return `covered again from ${formatPeriod(coveredFrom)}`;
+  return `covered from age ${coveredFromAge}`;
+}
+
+function formatSource({ checkupId, sourceUrl, sourceCheckedOn }: Coverage): string {
+  const checkedOn = dayFormat.format(new Date(sourceCheckedOn));
+  return `• ${preventiveServices[checkupId].name}, checked on ${checkedOn}: ${sourceUrl}`;
+}
+
+export function formatCoverages(ageGroup: AgeGroup, coverages: Coverage[]): string {
+  const coverageLines = coverages.map(
+    (coverage) => `• ${preventiveServices[coverage.checkupId].name}: ${formatCoverage(coverage)}`
+  );
+  return [
+    `🩺 What public insurance covers for you, age ${ageGroupNames[ageGroup]}:`,
+    coverageLines.join("\n"),
+    ["Sources:", ...coverages.map(formatSource)].join("\n"),
+  ].join("\n\n");
 }

@@ -1,12 +1,14 @@
 import crypto from "node:crypto";
 import type { Handler } from "express";
 import { type Context, Markup, Telegraf } from "telegraf";
-import type { InlineKeyboardMarkup, Update } from "telegraf/types";
+import type { Update } from "telegraf/types";
 import { isServiceId, preventiveServices, type ServiceId } from "../config/preventive-services";
 import type { Appointment } from "./appointment";
-import { type Button, commands as defaultCommands, type ICommands, type Reply } from "./commands";
+import { type Checkups, checkups as defaultCheckups } from "./checkups";
+import { commands as defaultCommands, type ICommands } from "./commands";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments } from "./message";
+import { NO_PREVIEW, reply, toKeyboard } from "./telegram-reply";
 import { WATCH_DAYS } from "./watch";
 
 export type BotService = {
@@ -19,13 +21,13 @@ export type BotService = {
 
 export type BotServiceDeps = {
   commands?: ICommands;
+  checkups?: Pick<Checkups, "showCheckups">;
   apiRoot?: string;
 };
 
-const NO_PREVIEW = { link_preview_options: { is_disabled: true } };
-
 function createBotService({
   commands = defaultCommands,
+  checkups = defaultCheckups,
   apiRoot = "https://api.telegram.org",
 }: BotServiceDeps = {}): BotService {
   const token = process.env.TELEGRAM_BOT_TOKEN as string;
@@ -78,17 +80,6 @@ function createBotService({
     return String(ctx.chat?.id);
   }
 
-  function toKeyboard(buttons: Button[]): Markup.Markup<InlineKeyboardMarkup> {
-    return Markup.inlineKeyboard(
-      buttons.map(({ text, action }) => [Markup.button.callback(text, action)])
-    );
-  }
-
-  async function reply(ctx: Context, { text, buttons = [] }: Reply): Promise<void> {
-    const keyboard = buttons.length > 0 ? toKeyboard(buttons) : {};
-    await ctx.reply(text, { ...NO_PREVIEW, ...keyboard });
-  }
-
   async function startWatch(ctx: Context, serviceId: ServiceId): Promise<void> {
     await ctx.answerCbQuery();
     await reply(ctx, await commands.startWatch(getChatId(ctx), serviceId));
@@ -136,6 +127,7 @@ function createBotService({
     bot.start(async (ctx) => reply(ctx, await commands.start()));
     bot.command("termin", async (ctx) => reply(ctx, await commands.termin()));
     bot.command("watch", async (ctx) => reply(ctx, await commands.watch()));
+    bot.command("checkups", async (ctx) => reply(ctx, await checkups.showCheckups(getChatId(ctx))));
     bot.command("stop", async (ctx) => reply(ctx, await commands.stop(getChatId(ctx))));
   }
 

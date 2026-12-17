@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { preventiveServices } from "../../config/preventive-services";
-import { formatAppointments } from "../message";
+import type { Coverage } from "../../clients/health-profile";
+import { type CheckupId, preventiveServices } from "../../config/preventive-services";
+import { formatAppointments, formatCoverages } from "../message";
 
 describe("formatAppointments", () => {
   it("lists each practice with its slots in Berlin time and one booking link", () => {
@@ -36,5 +37,58 @@ describe("formatAppointments", () => {
     ]);
 
     expect(text).toContain("• Thu 17 Dec, 08:00\n• Fri 18 Dec, 09:30 🆕\n");
+  });
+});
+
+const sources = {
+  skin: "https://example.test/kfe",
+  checkup: "https://example.test/gu",
+  dentist: "https://example.test/bmg",
+};
+
+function toCoverage(checkupId: CheckupId, coverage: Partial<Coverage>): Coverage {
+  return {
+    checkupId,
+    coveredNow: false,
+    coveredFrom: null,
+    coveredFromAge: null,
+    sourceUrl: sources[checkupId],
+    sourceCheckedOn: "2026-12-17",
+    ...coverage,
+  };
+}
+
+describe("formatCoverages", () => {
+  it("says for the age group what each check-up is covered from, with its source", () => {
+    const text = formatCoverages("35-59", [
+      toCoverage("skin", { coveredFrom: "2027" }),
+      toCoverage("checkup", { coveredNow: true }),
+      toCoverage("dentist", { coveredFrom: "2027-H1" }),
+    ]);
+
+    expect(text).toBe(
+      [
+        "🩺 What public insurance covers for you, age 35–59:",
+        "• Skin cancer screening: covered again from 2027\n• General check-up: covered now\n• Dentist check-up: covered again from January 2027",
+        "Sources:\n• Skin cancer screening, checked on 17 Dec 2026: https://example.test/kfe\n• General check-up, checked on 17 Dec 2026: https://example.test/gu\n• Dentist check-up, checked on 17 Dec 2026: https://example.test/bmg",
+      ].join("\n\n")
+    );
+  });
+
+  it("names the second half-year, the age it's covered from, and the oldest age group", () => {
+    const text = formatCoverages("75+", [
+      toCoverage("skin", { coveredFromAge: 35 }),
+      toCoverage("dentist", { coveredFrom: "2026-H2" }),
+    ]);
+
+    expect(text).toContain("age 75 or older:");
+    expect(text).toContain("• Skin cancer screening: covered from age 35\n");
+    expect(text).toContain("• Dentist check-up: covered again from July 2026\n");
+  });
+
+  it("never gives medical advice", () => {
+    const text = formatCoverages("18-34", [toCoverage("checkup", { coveredNow: true })]);
+
+    expect(text).not.toMatch(/\b(need|should|must|risk|overdue|due)\b/i);
   });
 });

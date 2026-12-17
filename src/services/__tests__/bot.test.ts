@@ -52,8 +52,11 @@ function setup() {
     ),
     stop: mock(async (_chatId: string): Promise<Reply> => ({ text: "stop reply" })),
   };
-  const service = createBotService({ commands, apiRoot: telegram.apiRoot });
-  return { commands, service };
+  const checkups = {
+    showCheckups: mock(async (_chatId: string): Promise<Reply> => ({ text: "checkups reply" })),
+  };
+  const service = createBotService({ commands, checkups, apiRoot: telegram.apiRoot });
+  return { commands, checkups, service };
 }
 
 const getMethods = () => telegram.calls.map(({ method }) => method);
@@ -73,6 +76,17 @@ describe("commands", () => {
           link_preview_options: { is_disabled: true },
         },
       },
+    ]);
+  });
+
+  it("answers /checkups with the user's overview", async () => {
+    const { service, checkups } = setup();
+
+    await service.handleUpdate(command("/checkups"));
+
+    expect(checkups.showCheckups).toHaveBeenCalledWith("7");
+    expect(telegram.calls).toMatchObject([
+      { method: "sendMessage", payload: { chat_id: chatId, text: "checkups reply" } },
     ]);
   });
 
