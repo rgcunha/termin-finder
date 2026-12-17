@@ -1,0 +1,49 @@
+{
+  "$comment": "Read by js-harness hooks, skills and CI. The lean profile gates lint and test before an agent stops, and lint, typecheck and test in /js-harness:done and CI. A git-ignored .harness.local.json overrides any key for one developer.",
+  "profile": "lean",
+  "packageManager": "bun",
+  "commands": {
+    "install": "bun install --frozen-lockfile",
+    "formatFile": "bunx biome format --write {file}",
+    "lint": "bunx biome check --error-on-warnings .",
+    "typecheck": "bunx tsc --noEmit",
+    "test": "bun run test",
+    "audit": "bun audit --audit-level=high"
+  },
+  "architectureModel": null,
+  "approvalGates": [
+    {
+      "match": "bun (run )?(start|prod)\\b",
+      "require": "ask",
+      "reason": "It can repoint the live Telegram webhook, message users or query Doctolib."
+    },
+    {
+      "match": "bun (run )?(--watch )?(\\./)?src/(jobs/)?index\\.ts",
+      "require": "ask",
+      "reason": "It can repoint the live Telegram webhook, message users or query Doctolib."
+    },
+    {
+      "match": "docker[ -]compose\\b.*\\b(up|start|restart|run)\\b",
+      "require": "ask",
+      "reason": "It can repoint the live Telegram webhook, message users or query Doctolib."
+    }
+  ],
+  "protectedBranches": ["main"],
+  "protectedPaths": [
+    ".env",
+    ".env.*",
+    "!.env.example",
+    "!.env.test",
+    "**/*.pem",
+    "**/*.key",
+    "bun.lock"
+  ],
+  "paths": {
+    "intents": "docs/intents",
+    "specs": "docs/specs",
+    "adr": "docs/adr",
+    "architecture": "docs/architecture",
+    "diagrams": "docs/diagrams",
+    "templates": ".harness/templates"
+  }
+}

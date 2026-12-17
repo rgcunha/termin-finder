@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   check:
+    # Branch protection on main requires a check with this exact name.
     name: Lint and test
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -22,6 +23,17 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run test
+      # Commands come from .harness.json, the same file the local gates use.
+      - run: node .github/scripts/harness-step.mjs install
+      - run: node .github/scripts/harness-step.mjs --done-gates
+
+  pr-title:
+    name: Conventional PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
