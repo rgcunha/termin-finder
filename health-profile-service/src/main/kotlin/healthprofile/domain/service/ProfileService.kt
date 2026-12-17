@@ -1,9 +1,5 @@
 package healthprofile.domain.service
 
-import healthprofile.domain.api.InvalidPeriod
-import healthprofile.domain.api.ProfileDTO
-import healthprofile.domain.api.ProfileNotFound
-import healthprofile.domain.converter.toEntity
 import healthprofile.domain.model.CheckupId
 import healthprofile.domain.model.Coverage
 import healthprofile.domain.model.HealthProfile
@@ -17,13 +13,10 @@ class ProfileService(
     private val coverageService: CoverageService,
 ) {
     /** Replaces the user's earlier profile, if there is one. */
-    fun saveProfile(
-        userId: String,
-        profile: ProfileDTO,
-    ): HealthProfile {
-        profile.lastCheckups.forEach { (checkupId, period) -> checkPeriod(checkupId, period) }
-        val existingProfile = profileRepository.findByUserId(userId)
-        return profileRepository.save(profile.toEntity(existingProfile?.id, userId))
+    fun saveProfile(profile: HealthProfile): HealthProfile {
+        profile.lastCheckups.forEach { checkPeriod(it.checkupId, it.period) }
+        val existingProfile = profileRepository.findByUserId(profile.userId)
+        return profileRepository.save(profile.copy(id = existingProfile?.id))
     }
 
     fun getProfile(userId: String): HealthProfile = profileRepository.findByUserId(userId) ?: throw ProfileNotFound()

@@ -8,10 +8,14 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType.APPLICATION_JSON
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
@@ -22,6 +26,7 @@ class SecurityIntTest
     @Autowired
     constructor(
         private val mockMvc: MockMvc,
+        private val jdbcClient: JdbcClient,
         @Value("\${health-profile.password}") private val password: String,
     ) {
         @Test
@@ -38,6 +43,18 @@ class SecurityIntTest
             mockMvc
                 .get("/unknown") { with(httpBasic("someone-else", password)) }
                 .andExpect { status { isUnauthorized() } }
+        }
+
+        @Test
+        fun `does not touch profiles without the password`() {
+            mockMvc
+                .put("/profiles/someone") {
+                    contentType = APPLICATION_JSON
+                    content = """{"ageGroup":"35-59","lastCheckups":{}}"""
+                }.andExpect { status { isUnauthorized() } }
+            mockMvc.delete("/profiles/someone").andExpect { status { isUnauthorized() } }
+
+            assertEquals(0, jdbcClient.sql("select count(*) from health_profile").query(Int::class.java).single())
         }
 
         @Test

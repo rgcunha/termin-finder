@@ -6,15 +6,12 @@ import healthprofile.domain.model.Coverage
 import healthprofile.domain.model.HealthProfile
 import healthprofile.domain.model.LastCheckup
 
-fun ProfileDTO.toEntity(
-    id: Long?,
-    userId: String,
-) = HealthProfile(
-    id = id,
-    userId = userId,
-    ageGroup = ageGroup,
-    lastCheckups = lastCheckups.map { (checkupId, period) -> LastCheckup(checkupId, period) }.toSet(),
-)
+fun ProfileDTO.toEntity(userId: String) =
+    HealthProfile(
+        userId = userId,
+        ageGroup = ageGroup,
+        lastCheckups = lastCheckups.map { (checkupId, period) -> LastCheckup(checkupId, period) }.toSet(),
+    )
 
 fun HealthProfile.toDTO() =
     ProfileDTO(

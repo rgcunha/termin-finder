@@ -43,25 +43,25 @@ It follows the owner's earlier Kotlin CRUD project, with the same layers and nam
 ```text
 health-profile-service/src/main/kotlin/healthprofile/
   HealthProfileApplication.kt
-  AppConfig.kt                 the Berlin clock
+  AppConfig.kt                 the clock, which tests replace
   WebSecurityConfig.kt         Basic auth, open health check
-  domain/api/                  ProfilesController, DTOs, exceptions with @ResponseStatus
+  domain/api/                  ProfilesController, DTOs, the handler for database errors
   domain/converter/            toDTO() and toEntity()
   domain/model/                HealthProfile, LastCheckup, AgeGroup, CheckupId, Period
   domain/repository/           ProfileRepository
-  domain/service/              ProfileService, CoverageService, CoverageRules
+  domain/service/              ProfileService, CoverageService, CoverageRules, exceptions with @ResponseStatus
 ```
 
 ```kotlin
 @RestController
 @RequestMapping("/profiles/{userId}")
-class ProfilesController(
-    private val profileService: ProfileService,
-    private val coverageService: CoverageService,
-)
+class ProfilesController(private val profileService: ProfileService)
 
 @Service
-class ProfileService(private val profileRepository: ProfileRepository)
+class ProfileService(
+    private val profileRepository: ProfileRepository,
+    private val coverageService: CoverageService,
+)
 
 interface ProfileRepository : CrudRepository<HealthProfile, Long> {
     fun findByUserId(userId: String): HealthProfile?
@@ -133,7 +133,7 @@ Its coverage, as asked on 2026-12-17:
 | `checkup` | Once            | Every 3 years   | [GU-RL § 2](https://www.g-ba.de/downloads/62-492-2383/GU-RL_2020-11-20_iK-2021-02-12.pdf): not in the two calendar years after the last one                |
 | `dentist` | Every half-year | Every half-year | [Federal Ministry of Health](https://www.bundesgesundheitsministerium.de/zahnvorsorgeuntersuchungen): from 18, once per half calendar year                 |
 
-A check-up in period `p` is covered again from `p + interval`, and covered now once that period has started. `Period.kt` holds the arithmetic for years and half-years. The current period comes from a `Clock` in `Europe/Berlin`, which tests replace with a fixed one.
+A check-up in period `p` is covered again from `p + interval`, and covered now once that period has started. `Period.kt` holds the arithmetic for years and half-years. The current period comes from a `Clock`, read in `Europe/Berlin`. Tests replace it with a fixed one.
 
 ### Stored data
 
@@ -200,7 +200,7 @@ Two new commands in `.harness.json`:
 - **Wrong coverage:** users would rely on it. T2 tests every age group and both sides of each boundary, including New Year in Berlin while it's still December in UTC.
 - **Turning 35 soon after a general check-up:** someone who went at 34 sees "covered from age 35", although the two-year wait still applies then. The coverage is right once they change their age group, and the service can't know their birthday. Accepted.
 - **Health data in logs:** T4 captures the log output during invalid and failing requests and searches it for the ID and the profile.
-- **Rules change:** G-BA's review runs until the end of 2027. Each rule's date shows when it was last checked; nothing reminds anyone to check.
+- **Rules change:** G-BA's review runs until the end of 2027. Each rule's date shows when it was last checked; nothing reminds anyone to check. Stored dates are read again on every request, so a rule that changed from years to half-years would need a migration of the stored dates.
 - **Slower CI:** downloading Java and the Gradle dependencies adds a few minutes to each run. The job's limit goes from 10 to 15 minutes.
 
 ## Changed files
@@ -210,6 +210,9 @@ Two new commands in `.harness.json`:
 - `.dockerignore`
 - `.gitignore`
 - `.env.example`
+- `ROADMAP.md`
+- `docs/intents/preventive-checkups.md`
+- `docs/adr/0002-kotlin-health-profile-service.md`
 - `.harness.json`
 - `.husky/pre-commit`
 - `.github/workflows/ci.yml`
@@ -230,6 +233,7 @@ Tests are in `health-profile-service/src/test/kotlin/`. Tests that start the app
 
 ## Decisions
 
+- The controller has one dependency, `ProfileService`. It checks the dates against the rules and asks `CoverageService` for the coverage, so the controller only converts between JSON and entities.
 - Data classes store a period as text, such as `2026-H2`, the same as in the API.
 - The service treats "never" and "I don't remember" alike: no date, so covered now. Whether the bot tells users about that difference is for P03.
 - Tests and code are committed together, as in P01.

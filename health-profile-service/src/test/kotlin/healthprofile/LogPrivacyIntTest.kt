@@ -52,14 +52,15 @@ class LogPrivacyIntTest
         }
 
         private fun assertPrivate(output: CapturedOutput) {
-            listOf(USER_ID, "35-59", "AGE_35_59", "2001", "2999", "secret-value").forEach {
+            // Each contains a "-", so it can't match a process ID or a port by chance.
+            listOf(USER_ID, "35-59", "AGE_35_59", "2001-H1", "2999-H1", "secret-value").forEach {
                 assertFalse(output.all.contains(it), "The logs contain $it")
             }
         }
 
         @Test
         fun `keeps profiles out of the logs when requests succeed`(output: CapturedOutput) {
-            assertPutAnswers(200, """{"ageGroup":"35-59","lastCheckups":{"skin":"2001"}}""")
+            assertPutAnswers(200, """{"ageGroup":"35-59","lastCheckups":{"dentist":"2001-H1"}}""")
             client
                 .get()
                 .uri("/profiles/$USER_ID/coverage")
@@ -80,8 +81,8 @@ class LogPrivacyIntTest
         fun `keeps rejected requests out of the logs`(output: CapturedOutput) {
             assertPutAnswers(400, "secret-value")
             assertPutAnswers(400, """{"ageGroup":"secret-value","lastCheckups":{}}""")
-            assertPutAnswers(400, """{"ageGroup":"35-59","lastCheckups":{"secret-value":"2001"}}""")
-            assertPutAnswers(400, """{"ageGroup":"35-59","lastCheckups":{"skin":"2999"}}""")
+            assertPutAnswers(400, """{"ageGroup":"35-59","lastCheckups":{"secret-value":"2001-H1"}}""")
+            assertPutAnswers(400, """{"ageGroup":"35-59","lastCheckups":{"dentist":"2999-H1"}}""")
             assertPutAnswers(400, """{"ageGroup":"35-59","lastCheckups":{}}""", USER_ID.repeat(10))
             client
                 .get()
@@ -96,9 +97,9 @@ class LogPrivacyIntTest
         @Test
         fun `logs a database error without the data`(output: CapturedOutput) {
             // Postgres repeats the whole row when a check fails.
-            jdbcClient.sql("alter table last_checkup add constraint no_2001 check (period <> '2001')").update()
+            jdbcClient.sql("alter table last_checkup add constraint no_2001 check (period <> '2001-H1')").update()
             try {
-                assertPutAnswers(500, """{"ageGroup":"35-59","lastCheckups":{"skin":"2001"}}""")
+                assertPutAnswers(500, """{"ageGroup":"35-59","lastCheckups":{"dentist":"2001-H1"}}""")
             } finally {
                 jdbcClient.sql("alter table last_checkup drop constraint no_2001").update()
             }

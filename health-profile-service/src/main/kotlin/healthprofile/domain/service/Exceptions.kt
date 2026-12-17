@@ -1,4 +1,4 @@
-package healthprofile.domain.api
+package healthprofile.domain.service
 
 import org.springframework.http.HttpStatus.BAD_REQUEST
 import org.springframework.http.HttpStatus.NOT_FOUND

@@ -1,6 +1,7 @@
 package healthprofile.domain.api
 
 import healthprofile.domain.converter.toDTO
+import healthprofile.domain.converter.toEntity
 import healthprofile.domain.service.ProfileService
 import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus.NO_CONTENT
@@ -24,7 +25,7 @@ class ProfilesController(
     fun saveProfile(
         @PathVariable @Size(max = MAX_USER_ID_LENGTH) userId: String,
         @RequestBody profile: ProfileDTO,
-    ): ProfileDTO = profileService.saveProfile(userId, profile).toDTO()
+    ): ProfileDTO = profileService.saveProfile(profile.toEntity(userId)).toDTO()
 
     @GetMapping
     fun getProfile(

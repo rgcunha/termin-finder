@@ -12,6 +12,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -55,7 +56,10 @@ class CoverageServiceTest {
         val coverages = CoverageService(Clock.systemUTC()).getCoverages(ageGroup, emptyMap())
 
         assertEquals(CheckupId.entries, coverages.map { it.checkupId })
-        assertTrue(coverages.all { it.sourceUrl.startsWith("https://www.") })
+        val sources = coverages.associate { it.checkupId to it.sourceUrl }
+        assertContains(sources.getValue(CheckupId.SKIN), "KFE-RL")
+        assertContains(sources.getValue(CheckupId.CHECKUP), "GU-RL")
+        assertContains(sources.getValue(CheckupId.DENTIST), "zahnvorsorgeuntersuchungen")
         assertTrue(coverages.all { it.sourceCheckedOn >= LocalDate.of(2026, 12, 17) })
     }
 
