@@ -71,12 +71,13 @@ describe("choosing a service in /termin", () => {
     expect(text).toContain("https://example.test/1");
   });
 
-  it("says when there are no slots", async () => {
+  it("offers to keep looking when there are no slots", async () => {
     const { commands } = setup();
 
-    const { text } = await commands.search(chatId, "skin");
+    const { text, buttons } = await commands.search(chatId, "skin");
 
     expect(text).toContain("Skin cancer screening: no free slots");
+    expect(buttons).toEqual([{ text: "Keep looking for 3 days", action: "watch:skin" }]);
   });
 
   it("links to Doctolib when the service has no practices yet", async () => {
@@ -121,15 +122,52 @@ describe("choosing a service in /termin", () => {
 });
 
 describe("/watch", () => {
-  it("starts a watch and names its end date, without searching", async () => {
+  it("lists the services without starting a watch", async () => {
+    const { commands, redis } = setup();
+
+    const { buttons = [] } = await commands.watch();
+
+    expect(buttons.map(({ action }) => action)).toEqual([
+      "watch:skin",
+      "watch:checkup",
+      "watch:dentist",
+      "watch:covid",
+    ]);
+    expect(redis.values.size).toBe(0);
+  });
+});
+
+describe("choosing a service in /watch", () => {
+  it("starts a watch and names its service and end date, without searching", async () => {
     const { commands, watchService, searchAppointments } = setup();
 
-    const { text } = await commands.watch(chatId);
+    const { text } = await commands.startWatch(chatId, "skin");
 
+    expect(text).toContain("Skin cancer screening");
     expect(text).toContain("until Sat 19 Dec");
     expect(text).toContain("9:00, 13:00 and 18:00");
-    expect(await watchService.getWatches()).toHaveLength(1);
+    expect(await watchService.getWatches()).toMatchObject([{ chatId, serviceId: "skin" }]);
     expect(searchAppointments).not.toHaveBeenCalled();
+  });
+
+  it("links to Doctolib when the service has no practices yet", async () => {
+    const { commands, watchService } = setup({ hasPractices: () => false });
+
+    const { text } = await commands.startWatch(chatId, "dentist");
+
+    expect(text).toContain(preventiveServices.dentist.searchUrl);
+    expect(await watchService.getWatches()).toEqual([]);
+  });
+
+  it("ends the watch for one service only", async () => {
+    const { commands, watchService } = setup();
+    await commands.startWatch(chatId, "skin");
+    await commands.startWatch(chatId, "dentist");
+
+    const { text } = await commands.stopWatch(chatId, "skin");
+
+    expect(text).toContain("Skin cancer screening");
+    expect(await watchService.getWatches()).toMatchObject([{ serviceId: "dentist" }]);
   });
 });
 

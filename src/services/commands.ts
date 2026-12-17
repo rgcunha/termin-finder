@@ -20,7 +20,7 @@ import {
 
 export type CommandsDeps = {
   appointmentService?: AppointmentService;
-  watchService?: Pick<WatchService, "startWatch" | "stopWatches">;
+  watchService?: Pick<WatchService, "startWatch" | "stopWatch" | "stopWatches">;
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
 };
 
@@ -31,7 +31,9 @@ export interface ICommands {
   start(): Promise<Reply>;
   termin(): Promise<Reply>;
   search(chatId: string, serviceId: ServiceId): Promise<Reply>;
-  watch(chatId: string): Promise<Reply>;
+  watch(): Promise<Reply>;
+  startWatch(chatId: string, serviceId: ServiceId): Promise<Reply>;
+  stopWatch(chatId: string, serviceId: ServiceId): Promise<Reply>;
   stop(chatId: string): Promise<Reply>;
 }
 
@@ -80,7 +82,10 @@ function createCommands({
   async function getSearchReply(service: PreventiveService): Promise<Reply> {
     const appointments = await appointmentService.searchAppointments(service.id);
     if (appointments.length > 0) return { text: formatAppointments(service, appointments) };
-    return { text: `${service.name}: no free slots right now.` };
+    return {
+      text: `${service.name}: no free slots right now.`,
+      buttons: [{ text: `Keep looking for ${WATCH_DAYS} days`, action: `watch:${service.id}` }],
+    };
   }
 
   function explainFailure({ searchUrl }: PreventiveService, err: unknown): Reply {
@@ -107,12 +112,23 @@ function createCommands({
     }
   }
 
-  async function watch(chatId: string): Promise<Reply> {
-    const { endsAt } = await watchService.startWatch(chatId, "covid");
+  async function watch(): Promise<Reply> {
+    return { text: "What should I keep looking for?", buttons: toServiceButtons("watch") };
+  }
+
+  async function startWatch(chatId: string, serviceId: ServiceId): Promise<Reply> {
+    const service = preventiveServices[serviceId];
+    if (!appointmentService.hasPractices(serviceId)) return explainNoPractices(service);
+    const { endsAt } = await watchService.startWatch(chatId, serviceId);
     const endDate = formatDate(new Date(endsAt));
     return {
-      text: `👀 I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when there are new free slots. Send /stop to end this earlier.`,
+      text: `👀 ${service.name}: I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when there are new free slots. Send /stop to end all checks.`,
     };
+  }
+
+  async function stopWatch(chatId: string, serviceId: ServiceId): Promise<Reply> {
+    await watchService.stopWatch(chatId, serviceId);
+    return { text: `${preventiveServices[serviceId].name}: I've stopped checking.` };
   }
 
   async function stop(chatId: string): Promise<Reply> {
@@ -125,6 +141,8 @@ function createCommands({
     termin,
     search,
     watch,
+    startWatch,
+    stopWatch,
     stop,
   };
 }

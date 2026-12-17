@@ -43,7 +43,13 @@ function setup() {
     search: mock(
       async (_chatId: string, _serviceId: ServiceId): Promise<Reply> => ({ text: "search reply" })
     ),
-    watch: mock(async (_chatId: string): Promise<Reply> => ({ text: "watch reply" })),
+    watch: mock(async (): Promise<Reply> => ({ text: "watch reply" })),
+    startWatch: mock(
+      async (_chatId: string, _serviceId: ServiceId): Promise<Reply> => ({ text: "started" })
+    ),
+    stopWatch: mock(
+      async (_chatId: string, _serviceId: ServiceId): Promise<Reply> => ({ text: "stopped" })
+    ),
     stop: mock(async (_chatId: string): Promise<Reply> => ({ text: "stop reply" })),
   };
   const service = createBotService({ commands, apiRoot: telegram.apiRoot });
@@ -92,10 +98,10 @@ describe("commands", () => {
     const { service, commands } = setup();
 
     await service.handleUpdate(command("/termin", groupChat));
-    await service.handleUpdate(press("stop", groupChat));
+    await service.handleUpdate(press("done:skin", groupChat));
 
     expect(commands.termin).not.toHaveBeenCalled();
-    expect(commands.stop).not.toHaveBeenCalled();
+    expect(commands.stopWatch).not.toHaveBeenCalled();
     expect(telegram.calls).toEqual([]);
   });
 
@@ -124,7 +130,7 @@ describe("buttons", () => {
     expect(getMethods()).toEqual(["answerCallbackQuery", "sendMessage"]);
   });
 
-  it.each(["termin:unknown", "termin:toString", "something-else"])(
+  it.each(["termin:unknown", "watch:toString", "watch", "stop", "done"])(
     "says that %s no longer works",
     async (action) => {
       const { service, commands } = setup();
@@ -132,26 +138,39 @@ describe("buttons", () => {
       await service.handleUpdate(press(action));
 
       expect(commands.search).not.toHaveBeenCalled();
+      expect(commands.startWatch).not.toHaveBeenCalled();
+      expect(commands.stop).not.toHaveBeenCalled();
       expect(getMethods()).toEqual(["answerCallbackQuery", "sendMessage"]);
       expect(telegram.calls[1].payload.text).toContain("no longer works");
     }
   );
 
-  it.each(["watch", "stop"])("replaces the question when %s is pressed", async (action) => {
-    const { service } = setup();
-
-    await service.handleUpdate(press(action));
-
-    expect(getMethods()).toEqual(["answerCallbackQuery", "editMessageText"]);
-    expect(telegram.calls[1].payload.text).toBe(`${action} reply`);
-  });
-
-  it("ends the watch and keeps the links when done is pressed", async () => {
+  it("starts a watch and leaves the list of services in place", async () => {
     const { service, commands } = setup();
 
-    await service.handleUpdate(press("done"));
+    await service.handleUpdate(press("watch:skin"));
 
-    expect(commands.stop).toHaveBeenCalledWith("7");
+    expect(commands.startWatch).toHaveBeenCalledWith("7", "skin");
+    expect(getMethods()).toEqual(["answerCallbackQuery", "sendMessage"]);
+  });
+
+  it("restarts a watch and replaces the question", async () => {
+    const { service, commands } = setup();
+
+    await service.handleUpdate(press("again:skin"));
+
+    expect(commands.startWatch).toHaveBeenCalledWith("7", "skin");
+    expect(getMethods()).toEqual(["answerCallbackQuery", "editMessageText"]);
+    expect(telegram.calls[1].payload.text).toBe("started");
+  });
+
+  it("ends the watch for one service and keeps the links", async () => {
+    const { service, commands } = setup();
+
+    await service.handleUpdate(press("done:skin"));
+
+    expect(commands.stopWatch).toHaveBeenCalledWith("7", "skin");
+    expect(commands.stop).not.toHaveBeenCalled();
     expect(getMethods()).toEqual(["answerCallbackQuery", "editMessageReplyMarkup", "sendMessage"]);
   });
 });
@@ -166,7 +185,7 @@ describe("messages from the jobs worker", () => {
     expect(payload.chat_id).toBe("7");
     expect(payload.text).toContain("Skin cancer screening");
     expect(payload.text).toContain("https://example.test/1");
-    expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"done"');
+    expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"done:skin"');
   });
 
   it("asks whether to keep checking", async () => {
@@ -176,7 +195,8 @@ describe("messages from the jobs worker", () => {
 
     const [{ payload }] = telegram.calls;
     expect(payload.text).toContain("Skin cancer screening: your 3 days are over");
-    expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"watch"');
+    expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"again:skin"');
+    expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"done:skin"');
   });
 });
 
@@ -192,7 +212,7 @@ describe("webhook", () => {
     const response = await fetch(`http://127.0.0.1:${port}${pathname}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(press("stop")),
+      body: JSON.stringify(press("again:skin")),
     });
 
     // As the HTTP response, so Telegram gets it at once.

@@ -60,7 +60,9 @@ function createBotService({
     const text = formatAppointments(preventiveServices[serviceId], appointments);
     await bot.telegram.sendMessage(chatId, text, {
       ...NO_PREVIEW,
-      ...Markup.inlineKeyboard([Markup.button.callback("✅ I'm done, stop checking", "done")]),
+      ...Markup.inlineKeyboard([
+        Markup.button.callback("✅ I'm done, stop checking", `done:${serviceId}`),
+      ]),
     });
   }
 
@@ -70,8 +72,8 @@ function createBotService({
       chatId,
       `⌛ ${name}: your ${WATCH_DAYS} days are over. Should I keep checking for ${WATCH_DAYS} more?`,
       Markup.inlineKeyboard([
-        Markup.button.callback(`Yes, ${WATCH_DAYS} more days`, "watch"),
-        Markup.button.callback("No, stop", "stop"),
+        Markup.button.callback(`Yes, ${WATCH_DAYS} more days`, `again:${serviceId}`),
+        Markup.button.callback("No, stop", `done:${serviceId}`),
       ])
     );
   }
@@ -91,15 +93,21 @@ function createBotService({
     await ctx.reply(text, { ...NO_PREVIEW, ...keyboard });
   }
 
+  async function startWatch(ctx: Context, serviceId: ServiceId): Promise<void> {
+    await ctx.answerCbQuery();
+    await reply(ctx, await commands.startWatch(getChatId(ctx), serviceId));
+  }
+
   // Replaces the question with the answer, so that its buttons can't be pressed again.
-  async function replaceQuestion(ctx: Context, { text }: Reply): Promise<void> {
+  async function watchAgain(ctx: Context, serviceId: ServiceId): Promise<void> {
+    const { text } = await commands.startWatch(getChatId(ctx), serviceId);
     await ctx.answerCbQuery();
     await ctx.editMessageText(text);
   }
 
   // Only removes the button, so that the booking links stay usable.
-  async function finish(ctx: Context): Promise<void> {
-    const stopReply = await commands.stop(getChatId(ctx));
+  async function stopWatch(ctx: Context, serviceId: ServiceId): Promise<void> {
+    const stopReply = await commands.stopWatch(getChatId(ctx), serviceId);
     await ctx.answerCbQuery();
     await ctx.editMessageReplyMarkup(undefined);
     await reply(ctx, stopReply);
@@ -131,15 +139,16 @@ function createBotService({
   function addCommands(): void {
     bot.start(async (ctx) => reply(ctx, await commands.start()));
     bot.command("termin", async (ctx) => reply(ctx, await commands.termin()));
-    bot.command("watch", async (ctx) => reply(ctx, await commands.watch(getChatId(ctx))));
+    bot.command("watch", async (ctx) => reply(ctx, await commands.watch()));
     bot.command("stop", async (ctx) => reply(ctx, await commands.stop(getChatId(ctx))));
   }
 
   function addButtons(): void {
     onServiceButton("termin", search);
-    bot.action("watch", async (ctx) => replaceQuestion(ctx, await commands.watch(getChatId(ctx))));
-    bot.action("stop", async (ctx) => replaceQuestion(ctx, await commands.stop(getChatId(ctx))));
-    bot.action("done", finish);
+    onServiceButton("watch", startWatch);
+    onServiceButton("again", watchAgain);
+    onServiceButton("done", stopWatch);
+    // Also buttons of older versions, which didn't name a service.
     bot.on("callback_query", rejectButton);
   }
 
