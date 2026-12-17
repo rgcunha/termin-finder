@@ -8,7 +8,7 @@ import createAppointmentSearchProcessor from "../appointment-search";
 const job = { id: "1" } as Queue.Job;
 const appointment: Appointment = {
   practiceName: "Praxis 1",
-  starts: ["2026-12-20T08:00:00.000+01:00"],
+  slots: ["2026-12-20T08:00:00.000+01:00"],
   url: "https://example.test/1",
 };
 
@@ -72,7 +72,7 @@ describe("appointment search processor", () => {
   it("only messages again when there are new slots", async () => {
     let start = "2026-12-20T08:00:00.000+01:00";
     const { runAt, sendSlots } = await setup({
-      search: async () => [{ ...appointment, starts: [start] }],
+      search: async () => [{ ...appointment, slots: [start] }],
     });
 
     await runAt("2026-12-17T08:00:00.000Z");

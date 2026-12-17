@@ -27,7 +27,7 @@ function createAppointmentSearchProcessor({
   }
 
   function getSlots(appointments: Appointment[]): string[] {
-    return appointments.flatMap(({ url, starts }) => starts.map((start) => `${url} ${start}`));
+    return appointments.flatMap(({ url, slots }) => slots.map((slot) => `${url} ${slot}`));
   }
 
   async function search(): Promise<Appointment[]> {

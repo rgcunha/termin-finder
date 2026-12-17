@@ -11,7 +11,7 @@ import { errorMessage, logger } from "./logger";
 
 export type Appointment = {
   practiceName: string;
-  starts: string[];
+  slots: string[];
   url: string;
 };
 
@@ -28,7 +28,7 @@ export type AppointmentServiceDeps = {
 
 type SlotSearch = {
   practice: Practice;
-  starts: string[];
+  slots: string[];
   outcome: "searched" | "failed" | "paused";
 };
 
@@ -55,8 +55,8 @@ function createAppointmentService({
     return Date.parse(a) - Date.parse(b);
   }
 
-  function bySoonestStart(a: Appointment, b: Appointment): number {
-    return byTime(a.starts[0], b.starts[0]);
+  function bySoonestSlot(a: Appointment, b: Appointment): number {
+    return byTime(a.slots[0], b.slots[0]);
   }
 
   function getFreeDays({ availabilities }: AvailabilitySearchResults): string[][] {
@@ -126,12 +126,12 @@ function createAppointmentService({
 
   async function trySearchSlots(practice: Practice): Promise<SlotSearch> {
     try {
-      const starts = await searchSlots(practice);
-      return { practice, starts, outcome: "searched" };
+      const slots = await searchSlots(practice);
+      return { practice, slots, outcome: "searched" };
     } catch (err) {
-      if (err instanceof SearchPausedError) return { practice, starts: [], outcome: "paused" };
+      if (err instanceof SearchPausedError) return { practice, slots: [], outcome: "paused" };
       logger.warn(`Search failed for ${practice.name}`, { error: errorMessage(err) });
-      return { practice, starts: [], outcome: "failed" };
+      return { practice, slots: [], outcome: "failed" };
     }
   }
 
@@ -141,10 +141,10 @@ function createAppointmentService({
   }
 
   function getAppointments(searches: SlotSearch[]): Appointment[] {
-    const successful = searches.filter(({ starts }) => starts.length > 0);
-    return successful.map(({ practice, starts }) => ({
+    const successful = searches.filter(({ slots }) => slots.length > 0);
+    return successful.map(({ practice, slots }) => ({
       practiceName: practice.name,
-      starts,
+      slots,
       url: practice.bookingUrl,
     }));
   }
@@ -163,7 +163,7 @@ function createAppointmentService({
     const searches = await searchSlotsInAllPractices();
     const appointments = getAppointments(searches);
     if (appointments.length === 0) checkAllSearched(searches);
-    return appointments.toSorted(bySoonestStart).slice(0, MAX_PRACTICES);
+    return appointments.toSorted(bySoonestSlot).slice(0, MAX_PRACTICES);
   }
 
   return {
