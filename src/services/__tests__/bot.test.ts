@@ -54,6 +54,12 @@ function setup() {
   };
   const checkups = {
     showCheckups: mock(async (_chatId: string): Promise<Reply> => ({ text: "checkups reply" })),
+    decline: mock(async (): Promise<Reply> => ({ text: "declined" })),
+    askQuestions: mock(async (): Promise<Reply> => ({ text: "How old are you?" })),
+    isAnswers: mock((answersText: string) => answersText !== "forged"),
+    answer: mock(
+      async (_chatId: string, _answersText: string): Promise<Reply> => ({ text: "next question" })
+    ),
   };
   const service = createBotService({ commands, checkups, apiRoot: telegram.apiRoot });
   return { commands, checkups, service };
@@ -189,6 +195,40 @@ describe("buttons", () => {
     expect(commands.stopWatch).toHaveBeenCalledWith("7", "skin");
     expect(commands.stop).not.toHaveBeenCalled();
     expect(getMethods()).toEqual(["answerCallbackQuery", "editMessageReplyMarkup", "sendMessage"]);
+  });
+});
+
+describe("check-up buttons", () => {
+  it.each([
+    ["checkups:agree", "How old are you?"],
+    ["checkups:decline", "declined"],
+    ["ans:35-59", "next question"],
+  ])("answers %s by replacing the message", async (action, text) => {
+    const { service } = setup();
+
+    await service.handleUpdate(press(action));
+
+    expect(getMethods()).toEqual(["answerCallbackQuery", "editMessageText"]);
+    expect(telegram.calls[1].payload).toMatchObject({ text });
+  });
+
+  it("passes the answers on", async () => {
+    const { service, checkups } = setup();
+
+    await service.handleUpdate(press("ans:35-59.2025"));
+
+    expect(checkups.answer).toHaveBeenCalledWith("7", "35-59.2025");
+  });
+
+  it("says that answers the bot didn't send no longer work", async () => {
+    const { service, checkups } = setup();
+
+    await service.handleUpdate(press("ans:forged"));
+
+    expect(checkups.answer).not.toHaveBeenCalled();
+    expect(telegram.calls[1].payload.text).toBe(
+      "This button no longer works. Send /termin, /watch or /checkups."
+    );
   });
 });
 

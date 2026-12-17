@@ -5,10 +5,10 @@ import type { Update } from "telegraf/types";
 import { isServiceId, preventiveServices, type ServiceId } from "../config/preventive-services";
 import type { Appointment } from "./appointment";
 import { type Checkups, checkups as defaultCheckups } from "./checkups";
-import { commands as defaultCommands, type ICommands } from "./commands";
+import { commands as defaultCommands, type ICommands, type Reply } from "./commands";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments } from "./message";
-import { NO_PREVIEW, reply, toKeyboard } from "./telegram-reply";
+import { editReply, NO_PREVIEW, reply, toKeyboard } from "./telegram-reply";
 import { WATCH_DAYS } from "./watch";
 
 export type BotService = {
@@ -21,7 +21,7 @@ export type BotService = {
 
 export type BotServiceDeps = {
   commands?: ICommands;
-  checkups?: Pick<Checkups, "showCheckups">;
+  checkups?: Pick<Checkups, "showCheckups" | "decline" | "askQuestions" | "isAnswers" | "answer">;
   apiRoot?: string;
 };
 
@@ -108,7 +108,7 @@ function createBotService({
 
   async function rejectButton(ctx: Context): Promise<void> {
     await ctx.answerCbQuery();
-    await reply(ctx, { text: "This button no longer works. Send /termin or /watch." });
+    await reply(ctx, { text: "This button no longer works. Send /termin, /watch or /checkups." });
   }
 
   // Service buttons are named "<action>:<service>".
@@ -120,6 +120,24 @@ function createBotService({
       const serviceId = ctx.match[1];
       if (!isServiceId(serviceId)) return next();
       await handle(ctx, serviceId);
+    });
+  }
+
+  // Check-up buttons replace their message, so that a question can't be answered twice.
+  function onCheckupsButton(action: string, getReply: (chatId: string) => Promise<Reply>): void {
+    bot.action(action, async (ctx) => {
+      await ctx.answerCbQuery();
+      await editReply(ctx, await getReply(getChatId(ctx)));
+    });
+  }
+
+  // Answer buttons are named "ans:<answers so far>".
+  function onAnswerButton(): void {
+    bot.action(/^ans:(.+)$/, async (ctx, next) => {
+      const answersText = ctx.match[1];
+      if (!checkups.isAnswers(answersText)) return next();
+      await ctx.answerCbQuery();
+      await editReply(ctx, await checkups.answer(getChatId(ctx), answersText));
     });
   }
 
@@ -136,6 +154,9 @@ function createBotService({
     onServiceButton("watch", startWatch);
     onServiceButton("again", watchAgain);
     onServiceButton("done", stopWatch);
+    onCheckupsButton("checkups:agree", () => checkups.askQuestions());
+    onCheckupsButton("checkups:decline", () => checkups.decline());
+    onAnswerButton();
     // Also buttons of older versions, which didn't name a service.
     bot.on("callback_query", rejectButton);
   }

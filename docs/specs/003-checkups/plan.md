@@ -99,6 +99,7 @@ export type Checkups = {
   decline(): Promise<Reply>;
   askQuestions(): Promise<Reply>; // after "I agree"
   changeAnswers(chatId: string): Promise<Reply>; // questions, or consent when there's no profile
+  isAnswers(answers: string): boolean; // checked by the bot before it answers the press
   answer(chatId: string, answers: string): Promise<Reply>; // next question, or save and overview
   markDone(chatId: string, checkupId: CheckupId): Promise<Reply>; // "I've been"
   delAnswers(chatId: string): Promise<void>; // used by /stop; throws HealthProfileError
@@ -144,8 +145,8 @@ sequenceDiagram
   Note over Bot,Checkups: the answers so far travel in the button data, nothing is stored
   User->>Bot: last answer, ans:35-59.2025.-.2026-H2
   Bot->>Checkups: answer(chatId, answers)
-  Checkups->>Client: updateProfile, then getCoverages
-  Client->>Service: PUT /profiles/{id}, then GET /profiles/{id}/coverage
+  Checkups->>Client: updateProfile, then the overview as above
+  Client->>Service: PUT /profiles/{id}, then both GETs
   Checkups-->>Bot: overview, edits the question
 ```
 
@@ -203,7 +204,7 @@ sequenceDiagram
 
 - [x] **T1 – Client against the real service** (riskiest step): the client, `CheckupId`, `HEALTH_PROFILE_URL` in both env files and Compose. Then by hand: start only the service and its database in a throwaway Compose project (`-p health-profile-test`, throwaway password, as in P02 T5), `PUT` a profile with `curl`, and call the client's four functions against it from `bun -e`; remove that project's volume afterwards · covers: AC-10 · test: `health-profile.test.ts` against a local fake server that answers with P02's JSON (Basic auth sent, 404 → null, 500 and a closed port → `HealthProfileError` whose message contains no ID)
 - [x] **T2 – `/checkups` and the overview**: `telegram-reply.ts`, `showCheckups` with the overview and a text-only consent message, `formatCoverages`, `/checkups` and the `checkups` dependency in the bot · covers: AC-5, AC-10 · test: `message.test.ts` (wording for each kind of coverage, the age group, sources), `checkups.test.ts` (overview, consent on 404, "Service down" and a log output without the ID), `bot.test.ts` (`/checkups` replies)
-- [ ] **T3 – Consent and questions**: consent buttons, the answers string and the questions, saving after the last answer, `editReply`, the new old-button text · covers: AC-1, AC-2, AC-3, AC-4, AC-11 · test: `checkup-questions.test.ts` (each step, "Earlier", invalid strings, a question made on 31 Dec and answered on 1 Jan, year options at 23:30 UTC on 31 Dec), `checkups.test.ts` (nothing stored until the last answer, then the overview), `bot.test.ts` (buttons edit the message, a forged `ans:` gets the old-button reply)
+- [x] **T3 – Consent and questions**: consent buttons, the answers string and the questions, saving after the last answer, `editReply`, the new old-button text · covers: AC-1, AC-2, AC-3, AC-4, AC-11 · test: `checkup-questions.test.ts` (each step, "Earlier", invalid strings, a question made on 31 Dec and answered on 1 Jan, year options at 23:30 UTC on 31 Dec), `checkups.test.ts` (nothing stored until the last answer, then the overview), `bot.test.ts` (buttons edit the message, a forged `ans:` gets the old-button reply)
 - [ ] **T4 – Overview buttons**: search, "I've been" and "Change answers" · covers: AC-6, AC-7, AC-8 · test: `checkups.test.ts` (buttons only for check-ups covered now; "I've been" keeps the other dates and uses the half-year for the dentist; change asks without consent and keeps the old answers until the last; "I've been" and change after `/stop` → consent, nothing stored), `bot.test.ts` (`been:` sends a new message)
 - [ ] **T5 – `/stop`**: delete the answers after the watches, and the reply when that fails · covers: AC-9 · test: `commands.test.ts` (profile deleted; service down → watches ended and the "Stop, service down" reply)
 - [ ] **T6 – Docs**: `/start` text, README (commands, `HEALTH_PROFILE_URL`, structure), plan status → Done. 👤 Then try the whole flow in Telegram with `docker compose up --build`, which repoints the webhook, so only the owner starts it · covers: AC-12 · test: `commands.test.ts` (`/start` lists `/checkups`)

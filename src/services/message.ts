@@ -41,7 +41,7 @@ export function formatAppointments(
   return [`📆 ${name}: free slots`, ...appointments.map(formatAppointment)].join("\n\n");
 }
 
-const ageGroupNames: Record<AgeGroup, string> = {
+export const ageGroupNames: Record<AgeGroup, string> = {
   "18-34": "18–34",
   "35-59": "35–59",
   "60-74": "60–74",

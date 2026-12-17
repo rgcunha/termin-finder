@@ -2,6 +2,7 @@ import axios, { type AxiosRequestConfig } from "axios";
 import type { CheckupId } from "../config/preventive-services";
 
 export type AgeGroup = "18-34" | "35-59" | "60-74" | "75+";
+export const ageGroups: AgeGroup[] = ["18-34", "35-59", "60-74", "75+"];
 
 // A year, such as "2025", or a half-year, such as "2026-H2".
 export type Period = string;
