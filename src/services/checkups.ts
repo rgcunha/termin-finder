@@ -25,6 +25,7 @@ export type Checkups = {
   answer(chatId: string, answersText: string): Promise<Reply>;
   changeAnswers(chatId: string): Promise<Reply>;
   markDone(chatId: string, checkupId: CheckupId): Promise<Reply>;
+  delAnswers(chatId: string): Promise<void>;
 };
 
 export type CheckupsDeps = {
@@ -151,6 +152,11 @@ function createCheckups({
     return withService(() => saveCheckup(chatId, checkupId));
   }
 
+  // Throws HealthProfileError, so that /stop can say the answers are still stored.
+  async function delAnswers(chatId: string): Promise<void> {
+    await healthProfileClient.delProfile(chatId);
+  }
+
   return {
     showCheckups,
     decline,
@@ -159,6 +165,7 @@ function createCheckups({
     answer,
     changeAnswers,
     markDone,
+    delAnswers,
   };
 }
 

@@ -1,7 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
+import { createFakeHealthProfile } from "../../clients/__tests__/fake-health-profile";
 import { createFakeRedis } from "../../clients/__tests__/fake-redis";
 import { preventiveServices, type ServiceId } from "../../config/preventive-services";
 import type { Appointment } from "../appointment";
+import createCheckups from "../checkups";
 import createCommands from "../commands";
 import { SearchPausedError } from "../slot";
 import createWatchService from "../watch";
@@ -25,12 +27,15 @@ function setup({ search = async () => [], hasPractices = () => true }: SetupOpti
     redisClient: redis.client,
     now: () => new Date("2026-12-16T09:00:00.000Z"),
   });
+  const healthProfile = createFakeHealthProfile();
+  const checkups = createCheckups({ healthProfileClient: healthProfile.client });
   const commands = createCommands({
     appointmentService: { searchAppointments, hasPractices },
     watchService,
     redisClient: redis.client,
+    checkups,
   });
-  return { commands, searchAppointments, watchService, redis };
+  return { commands, searchAppointments, watchService, redis, healthProfile };
 }
 
 describe("/start", () => {
@@ -183,6 +188,30 @@ describe("/stop", () => {
     await watchService.startWatch(chatId, "dentist");
 
     expect((await commands.stop(chatId)).text).toContain("deleted");
+    expect(await watchService.getWatches()).toEqual([]);
+  });
+
+  it("deletes the check-up answers", async () => {
+    const { commands, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, { ageGroup: "35-59", lastCheckups: { skin: "2025" } });
+
+    const { text } = await commands.stop(chatId);
+
+    expect(text).toBe("Stopped. I no longer check for you, and your data is deleted.");
+    expect(healthProfile.profiles.size).toBe(0);
+  });
+
+  it("still ends every watch when the answers can't be deleted, and says so", async () => {
+    const { commands, watchService, healthProfile } = setup();
+    await watchService.startWatch(chatId, "skin");
+    healthProfile.profiles.set(chatId, { ageGroup: "35-59", lastCheckups: {} });
+    healthProfile.state.isDown = true;
+
+    const { text } = await commands.stop(chatId);
+
+    expect(text).toBe(
+      "I've stopped checking for you, but I couldn't delete your check-up answers. Please send /stop again later."
+    );
     expect(await watchService.getWatches()).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { HealthProfileError } from "../clients/health-profile";
 import { client as defaultRedisClient, type IClient as IRedisClient } from "../clients/redis";
 import {
   type PreventiveService,
@@ -8,6 +9,7 @@ import {
   type AppointmentService,
   appointmentService as defaultAppointmentService,
 } from "./appointment";
+import { type Checkups, checkups as defaultCheckups } from "./checkups";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments, formatDate, formatHours } from "./message";
 import { SearchPausedError } from "./slot";
@@ -22,6 +24,7 @@ export type CommandsDeps = {
   appointmentService?: AppointmentService;
   watchService?: Pick<WatchService, "startWatch" | "stopWatch" | "stopWatches">;
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
+  checkups?: Pick<Checkups, "delAnswers">;
 };
 
 export type Button = { text: string; action: string };
@@ -43,6 +46,7 @@ function createCommands({
   appointmentService = defaultAppointmentService,
   watchService = defaultWatchService,
   redisClient = defaultRedisClient,
+  checkups = defaultCheckups,
 }: CommandsDeps = {}): ICommands {
   async function start(): Promise<Reply> {
     const text = [
@@ -131,9 +135,25 @@ function createCommands({
     return { text: `${preventiveServices[serviceId].name}: I've stopped checking.` };
   }
 
+  // Returns false when the health profile service can't delete them.
+  async function delAnswers(chatId: string): Promise<boolean> {
+    try {
+      await checkups.delAnswers(chatId);
+      return true;
+    } catch (err) {
+      if (!(err instanceof HealthProfileError)) throw err;
+      logger.error("Could not delete the check-up answers", { error: err.message });
+      return false;
+    }
+  }
+
   async function stop(chatId: string): Promise<Reply> {
     await watchService.stopWatches(chatId);
-    return { text: "Stopped. I no longer check for you, and your data is deleted." };
+    const isDeleted = await delAnswers(chatId);
+    if (isDeleted) return { text: "Stopped. I no longer check for you, and your data is deleted." };
+    return {
+      text: "I've stopped checking for you, but I couldn't delete your check-up answers. Please send /stop again later.",
+    };
   }
 
   return {

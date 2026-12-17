@@ -26,7 +26,7 @@ export type BotService = {
 
 export type BotServiceDeps = {
   commands?: ICommands;
-  checkups?: Checkups;
+  checkups?: Omit<Checkups, "delAnswers">;
   apiRoot?: string;
 };
 
