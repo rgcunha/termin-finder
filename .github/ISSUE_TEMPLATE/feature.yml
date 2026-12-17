@@ -1,0 +1,23 @@
+name: Feature
+description: A new capability or a change in behaviour
+labels: ["feature"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who has this problem, and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: What's true once this is done? Rough acceptance criteria are fine; the spec will refine them.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Constraints, links, ideas, out-of-scope items.
