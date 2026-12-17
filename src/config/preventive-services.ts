@@ -39,3 +39,7 @@ export const preventiveServices: Record<ServiceId, PreventiveService> = {
 export function isServiceId(id: string): id is ServiceId {
   return Object.hasOwn(preventiveServices, id);
 }
+
+export function isCheckupId(id: string): id is CheckupId {
+  return checkupIds.includes(id as CheckupId);
+}

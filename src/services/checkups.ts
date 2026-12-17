@@ -1,10 +1,19 @@
 import {
+  type Coverage,
   client as defaultHealthProfileClient,
   HealthProfileError,
   type IClient as IHealthProfileClient,
 } from "../clients/health-profile";
-import { parseAnswers, toAgeQuestion, toNextQuestion, toProfile } from "./checkup-questions";
-import type { Reply } from "./commands";
+import { type CheckupId, preventiveServices } from "../config/preventive-services";
+import {
+  parseAnswers,
+  toAgeQuestion,
+  toCurrentHalfYear,
+  toCurrentYear,
+  toNextQuestion,
+  toProfile,
+} from "./checkup-questions";
+import type { Button, Reply } from "./commands";
 import { logger as defaultLogger, type ILogger } from "./logger";
 import { formatCoverages } from "./message";
 
@@ -14,6 +23,8 @@ export type Checkups = {
   askQuestions(): Promise<Reply>;
   isAnswers(answersText: string): boolean;
   answer(chatId: string, answersText: string): Promise<Reply>;
+  changeAnswers(chatId: string): Promise<Reply>;
+  markDone(chatId: string, checkupId: CheckupId): Promise<Reply>;
 };
 
 export type CheckupsDeps = {
@@ -44,13 +55,31 @@ function createCheckups({
     return { text, buttons };
   }
 
+  // Only for check-ups covered now: the bot is about what insurance pays for.
+  function toCheckupButtons({ checkupId }: Coverage): Button[] {
+    const name = preventiveServices[checkupId].name.toLowerCase();
+    return [
+      { text: `🔎 Find a ${name}`, action: `termin:${checkupId}` },
+      { text: `✅ I've had my ${name}`, action: `been:${checkupId}` },
+    ];
+  }
+
+  function toOverviewButtons(coverages: Coverage[]): Button[] {
+    const coveredNow = coverages.filter((coverage) => coverage.coveredNow);
+    return [
+      ...coveredNow.flatMap(toCheckupButtons),
+      { text: "Change answers", action: "checkups:change" },
+    ];
+  }
+
   async function toOverview(chatId: string): Promise<Reply> {
     const [profile, coverages] = await Promise.all([
       healthProfileClient.getProfile(chatId),
       healthProfileClient.getCoverages(chatId),
     ]);
     if (!profile || !coverages) return toConsent();
-    return { text: formatCoverages(profile.ageGroup, coverages) };
+    const text = formatCoverages(profile.ageGroup, coverages);
+    return { text, buttons: toOverviewButtons(coverages) };
   }
 
   // The error's message names neither the user nor the answers, so it's safe to log.
@@ -94,12 +123,42 @@ function createCheckups({
     return withService(() => saveAnswers(chatId, answersText));
   }
 
+  // After /stop, an old overview's buttons must not store anything without consent.
+  async function askAgain(chatId: string): Promise<Reply> {
+    const profile = await healthProfileClient.getProfile(chatId);
+    if (!profile) return toConsent();
+    return toAgeQuestion();
+  }
+
+  async function changeAnswers(chatId: string): Promise<Reply> {
+    return withService(() => askAgain(chatId));
+  }
+
+  function toCurrentPeriod(checkupId: CheckupId): string {
+    if (checkupId === "dentist") return toCurrentHalfYear(now());
+    return String(toCurrentYear(now()));
+  }
+
+  async function saveCheckup(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    const profile = await healthProfileClient.getProfile(chatId);
+    if (!profile) return toConsent();
+    const lastCheckups = { ...profile.lastCheckups, [checkupId]: toCurrentPeriod(checkupId) };
+    await healthProfileClient.updateProfile(chatId, { ...profile, lastCheckups });
+    return toOverview(chatId);
+  }
+
+  async function markDone(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    return withService(() => saveCheckup(chatId, checkupId));
+  }
+
   return {
     showCheckups,
     decline,
     askQuestions,
     isAnswers,
     answer,
+    changeAnswers,
+    markDone,
   };
 }
 

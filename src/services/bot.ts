@@ -2,7 +2,12 @@ import crypto from "node:crypto";
 import type { Handler } from "express";
 import { type Context, Markup, Telegraf } from "telegraf";
 import type { Update } from "telegraf/types";
-import { isServiceId, preventiveServices, type ServiceId } from "../config/preventive-services";
+import {
+  isCheckupId,
+  isServiceId,
+  preventiveServices,
+  type ServiceId,
+} from "../config/preventive-services";
 import type { Appointment } from "./appointment";
 import { type Checkups, checkups as defaultCheckups } from "./checkups";
 import { commands as defaultCommands, type ICommands, type Reply } from "./commands";
@@ -21,7 +26,7 @@ export type BotService = {
 
 export type BotServiceDeps = {
   commands?: ICommands;
-  checkups?: Pick<Checkups, "showCheckups" | "decline" | "askQuestions" | "isAnswers" | "answer">;
+  checkups?: Checkups;
   apiRoot?: string;
 };
 
@@ -141,6 +146,16 @@ function createBotService({
     });
   }
 
+  // "I've been" buttons are named "been:<check-up>". The overview comes as a new message.
+  function onDoneButton(): void {
+    bot.action(/^been:(.+)$/, async (ctx, next) => {
+      const checkupId = ctx.match[1];
+      if (!isCheckupId(checkupId)) return next();
+      await ctx.answerCbQuery();
+      await reply(ctx, await checkups.markDone(getChatId(ctx), checkupId));
+    });
+  }
+
   function addCommands(): void {
     bot.start(async (ctx) => reply(ctx, await commands.start()));
     bot.command("termin", async (ctx) => reply(ctx, await commands.termin()));
@@ -156,7 +171,9 @@ function createBotService({
     onServiceButton("done", stopWatch);
     onCheckupsButton("checkups:agree", () => checkups.askQuestions());
     onCheckupsButton("checkups:decline", () => checkups.decline());
+    onCheckupsButton("checkups:change", (chatId) => checkups.changeAnswers(chatId));
     onAnswerButton();
+    onDoneButton();
     // Also buttons of older versions, which didn't name a service.
     bot.on("callback_query", rejectButton);
   }

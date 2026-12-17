@@ -3,7 +3,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import type { Update } from "telegraf/types";
-import type { ServiceId } from "../../config/preventive-services";
+import type { CheckupId, ServiceId } from "../../config/preventive-services";
 import createBotService from "../bot";
 import type { Reply } from "../commands";
 import { createFakeTelegram } from "./fake-telegram";
@@ -59,6 +59,10 @@ function setup() {
     isAnswers: mock((answersText: string) => answersText !== "forged"),
     answer: mock(
       async (_chatId: string, _answersText: string): Promise<Reply> => ({ text: "next question" })
+    ),
+    changeAnswers: mock(async (_chatId: string): Promise<Reply> => ({ text: "How old are you?" })),
+    markDone: mock(
+      async (_chatId: string, _checkupId: CheckupId): Promise<Reply> => ({ text: "overview" })
     ),
   };
   const service = createBotService({ commands, checkups, apiRoot: telegram.apiRoot });
@@ -202,6 +206,7 @@ describe("check-up buttons", () => {
   it.each([
     ["checkups:agree", "How old are you?"],
     ["checkups:decline", "declined"],
+    ["checkups:change", "How old are you?"],
     ["ans:35-59", "next question"],
   ])("answers %s by replacing the message", async (action, text) => {
     const { service } = setup();
@@ -218,6 +223,24 @@ describe("check-up buttons", () => {
     await service.handleUpdate(press("ans:35-59.2025"));
 
     expect(checkups.answer).toHaveBeenCalledWith("7", "35-59.2025");
+  });
+
+  it("records a check-up in a new message, so the old overview stays", async () => {
+    const { service, checkups } = setup();
+
+    await service.handleUpdate(press("been:dentist"));
+
+    expect(checkups.markDone).toHaveBeenCalledWith("7", "dentist");
+    expect(getMethods()).toEqual(["answerCallbackQuery", "sendMessage"]);
+  });
+
+  it.each(["been:covid", "been:toString"])("says that %s no longer works", async (action) => {
+    const { service, checkups } = setup();
+
+    await service.handleUpdate(press(action));
+
+    expect(checkups.markDone).not.toHaveBeenCalled();
+    expect(telegram.calls[1].payload.text).toContain("no longer works");
   });
 
   it("says that answers the bot didn't send no longer work", async () => {

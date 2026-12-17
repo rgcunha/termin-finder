@@ -150,3 +150,74 @@ describe("consent and questions", () => {
     expect(checkups.isAnswers("35-59.2030")).toBe(false);
   });
 });
+
+describe("overview buttons", () => {
+  it('offers a search and "I\'ve been" for each check-up covered now, and a change', async () => {
+    const { checkups, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, profile);
+
+    const { buttons } = await checkups.showCheckups(chatId);
+
+    expect(buttons).toEqual([
+      { text: "🔎 Find a general check-up", action: "termin:checkup" },
+      { text: "✅ I've had my general check-up", action: "been:checkup" },
+      { text: "🔎 Find a dentist check-up", action: "termin:dentist" },
+      { text: "✅ I've had my dentist check-up", action: "been:dentist" },
+      { text: "Change answers", action: "checkups:change" },
+    ]);
+  });
+
+  it("records a check-up in the current year in Berlin and keeps the other answers", async () => {
+    const { checkups, healthProfile } = setup({ now: "2026-12-31T23:30:00.000Z" });
+    healthProfile.profiles.set(chatId, profile);
+
+    const { text } = await checkups.markDone(chatId, "checkup");
+
+    expect(healthProfile.profiles.get(chatId)).toEqual({
+      ageGroup: "35-59",
+      lastCheckups: { skin: "2025", checkup: "2027" },
+    });
+    expect(text).toContain("🩺 What public insurance covers for you");
+  });
+
+  it("records the dentist in the current half-year", async () => {
+    const { checkups, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, profile);
+
+    await checkups.markDone(chatId, "dentist");
+
+    expect(healthProfile.profiles.get(chatId)?.lastCheckups.dentist).toBe("2026-H2");
+  });
+
+  it("asks the questions again without consent, and keeps the old answers until the last", async () => {
+    const { checkups, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, profile);
+
+    const { text } = await checkups.changeAnswers(chatId);
+    await checkups.answer(chatId, "18-34.-.-");
+
+    expect(text).toBe("How old are you?");
+    expect(healthProfile.profiles.get(chatId)).toEqual(profile);
+  });
+
+  it.each([
+    [
+      "I've been",
+      (checkups: ReturnType<typeof setup>["checkups"]) => checkups.markDone(chatId, "skin"),
+    ],
+    [
+      "Change answers",
+      (checkups: ReturnType<typeof setup>["checkups"]) => checkups.changeAnswers(chatId),
+    ],
+  ])(
+    "asks for consent after /stop when %s is pressed, and stores nothing",
+    async (_name, press) => {
+      const { checkups, healthProfile } = setup();
+
+      const { text } = await press(checkups);
+
+      expect(text).toContain("I store your age group");
+      expect(healthProfile.profiles.size).toBe(0);
+    }
+  );
+});
