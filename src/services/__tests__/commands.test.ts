@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createFakeRedis } from "../../clients/__tests__/fake-redis";
-import { preventiveServices } from "../../config/preventive-services";
+import { preventiveServices, type ServiceId } from "../../config/preventive-services";
 import type { Appointment } from "../appointment";
 import createCommands from "../commands";
 import { SearchPausedError } from "../slot";
@@ -13,7 +13,12 @@ const appointment: Appointment = {
   url: "https://example.test/1",
 };
 
-function setup(search: () => Promise<Appointment[]> = async () => []) {
+type SetupOptions = {
+  search?: (serviceId: ServiceId) => Promise<Appointment[]>;
+  hasPractices?: () => boolean;
+};
+
+function setup({ search = async () => [], hasPractices = () => true }: SetupOptions = {}) {
   const searchAppointments = mock(search);
   const redis = createFakeRedis();
   const watchService = createWatchService({
@@ -21,7 +26,7 @@ function setup(search: () => Promise<Appointment[]> = async () => []) {
     now: () => new Date("2026-12-16T09:00:00.000Z"),
   });
   const commands = createCommands({
-    appointmentService: { searchAppointments, hasPractices: () => true },
+    appointmentService: { searchAppointments, hasPractices },
     watchService,
     redisClient: redis.client,
   });
@@ -32,63 +37,86 @@ describe("/start", () => {
   it("explains the commands without storing anything", async () => {
     const { commands, redis } = setup();
 
-    expect(await commands.start()).toContain("/termin");
+    expect((await commands.start()).text).toContain("/termin");
     expect(redis.values.size).toBe(0);
   });
 });
 
 describe("/termin", () => {
-  it("replies with the slots found", async () => {
-    const { commands } = setup(async () => [appointment]);
-
-    const reply = await commands.termin(chatId);
-
-    expect(reply).toContain("Praxis 1");
-    expect(reply).toContain("https://example.test/1");
-  });
-
-  it("suggests /watch when there are no slots", async () => {
-    const { commands } = setup();
-
-    const reply = await commands.termin(chatId);
-
-    expect(reply).toContain("No free slots");
-    expect(reply).toContain("/watch");
-  });
-
-  it("allows one search per minute for each user", async () => {
+  it("lists the services without searching or starting the cooldown", async () => {
     const { commands, searchAppointments, redis } = setup();
 
-    await commands.termin(chatId);
-    const reply = await commands.termin(chatId);
-    expect(reply).toContain("once a minute");
+    const { buttons } = await commands.termin();
+
+    expect(buttons).toEqual([
+      { text: "Skin cancer screening", action: "termin:skin" },
+      { text: "General check-up", action: "termin:checkup" },
+      { text: "Dentist check-up", action: "termin:dentist" },
+      { text: "COVID-19 vaccination", action: "termin:covid" },
+    ]);
+    expect(searchAppointments).not.toHaveBeenCalled();
+    expect(redis.values.size).toBe(0);
+  });
+});
+
+describe("choosing a service in /termin", () => {
+  it("replies with the slots found for that service", async () => {
+    const { commands, searchAppointments } = setup({ search: async () => [appointment] });
+
+    const { text } = await commands.search(chatId, "skin");
+
+    expect(searchAppointments.mock.calls).toEqual([["skin"]]);
+    expect(text).toContain("Skin cancer screening");
+    expect(text).toContain("Praxis 1");
+    expect(text).toContain("https://example.test/1");
+  });
+
+  it("says when there are no slots", async () => {
+    const { commands } = setup();
+
+    const { text } = await commands.search(chatId, "skin");
+
+    expect(text).toContain("Skin cancer screening: no free slots");
+  });
+
+  it("links to Doctolib when the service has no practices yet", async () => {
+    const { commands, searchAppointments, redis } = setup({ hasPractices: () => false });
+
+    const { text } = await commands.search(chatId, "dentist");
+
+    expect(text).toContain("Dentist check-up");
+    expect(text).toContain(preventiveServices.dentist.searchUrl);
+    expect(searchAppointments).not.toHaveBeenCalled();
+    expect(redis.values.size).toBe(0);
+  });
+
+  it("allows one search per minute for each user, across services", async () => {
+    const { commands, searchAppointments, redis } = setup();
+
+    await commands.search(chatId, "skin");
+    const { text } = await commands.search(chatId, "dentist");
+    expect(text).toContain("once a minute");
     expect(searchAppointments).toHaveBeenCalledTimes(1);
     expect([...redis.ttls.values()]).toEqual([60]);
 
-    await commands.termin("2");
+    await commands.search("2", "skin");
     expect(searchAppointments).toHaveBeenCalledTimes(2);
   });
 
-  it("links to Doctolib while searches are paused", async () => {
-    const { commands } = setup(async () => {
-      throw new SearchPausedError();
+  it.each([
+    ["are paused", new SearchPausedError(), "paused"],
+    ["fail", new Error("timeout"), "didn't work"],
+  ])("links to the service on Doctolib when searches %s", async (_when, error, expected) => {
+    const { commands } = setup({
+      search: async () => {
+        throw error;
+      },
     });
 
-    const reply = await commands.termin(chatId);
+    const { text } = await commands.search(chatId, "skin");
 
-    expect(reply).toContain("paused");
-    expect(reply).toContain(preventiveServices.covid.searchUrl);
-  });
-
-  it("links to Doctolib when the search fails", async () => {
-    const { commands } = setup(async () => {
-      throw new Error("timeout");
-    });
-
-    const reply = await commands.termin(chatId);
-
-    expect(reply).toContain("didn't work");
-    expect(reply).toContain(preventiveServices.covid.searchUrl);
+    expect(text).toContain(expected);
+    expect(text).toContain(preventiveServices.skin.searchUrl);
   });
 });
 
@@ -96,10 +124,10 @@ describe("/watch", () => {
   it("starts a watch and names its end date, without searching", async () => {
     const { commands, watchService, searchAppointments } = setup();
 
-    const reply = await commands.watch(chatId);
+    const { text } = await commands.watch(chatId);
 
-    expect(reply).toContain("until Sat 19 Dec");
-    expect(reply).toContain("9:00, 13:00 and 18:00");
+    expect(text).toContain("until Sat 19 Dec");
+    expect(text).toContain("9:00, 13:00 and 18:00");
     expect(await watchService.getWatches()).toHaveLength(1);
     expect(searchAppointments).not.toHaveBeenCalled();
   });
@@ -110,7 +138,7 @@ describe("/stop", () => {
     const { commands, watchService } = setup();
     await commands.watch(chatId);
 
-    expect(await commands.stop(chatId)).toContain("deleted");
+    expect((await commands.stop(chatId)).text).toContain("deleted");
     expect(await watchService.getWatches()).toEqual([]);
   });
 });

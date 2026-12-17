@@ -30,3 +30,8 @@ export const preventiveServices: Record<ServiceId, PreventiveService> = {
       "https://www.doctolib.de/search?insuranceSector=public&keyword=impfung-covid-19-corona&location=deutschland-6dfeaeeb-6d31-441b-9dac-c239d3d73393",
   },
 };
+
+// Button data comes from outside, so it's checked before use.
+export function isServiceId(id: string): id is ServiceId {
+  return Object.hasOwn(preventiveServices, id);
+}

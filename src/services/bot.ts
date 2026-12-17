@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import type { Handler } from "express";
 import { type Context, Markup, Telegraf } from "telegraf";
-import type { Update } from "telegraf/types";
+import type { InlineKeyboardMarkup, Update } from "telegraf/types";
+import { isServiceId, preventiveServices, type ServiceId } from "../config/preventive-services";
 import type { Appointment } from "./appointment";
-import { commands as defaultCommands, type ICommands } from "./commands";
+import { type Button, commands as defaultCommands, type ICommands, type Reply } from "./commands";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments } from "./message";
 import { WATCH_DAYS } from "./watch";
@@ -52,10 +53,14 @@ function createBotService({
   }
 
   async function sendSlots(chatId: string, appointments: Appointment[]): Promise<void> {
-    await bot.telegram.sendMessage(chatId, formatAppointments(appointments), {
-      ...NO_PREVIEW,
-      ...Markup.inlineKeyboard([Markup.button.callback("✅ I'm done, stop checking", "done")]),
-    });
+    await bot.telegram.sendMessage(
+      chatId,
+      formatAppointments(preventiveServices.covid, appointments),
+      {
+        ...NO_PREVIEW,
+        ...Markup.inlineKeyboard([Markup.button.callback("✅ I'm done, stop checking", "done")]),
+      }
+    );
   }
 
   async function askToWatchAgain(chatId: string): Promise<void> {
@@ -73,35 +78,67 @@ function createBotService({
     return String(ctx.chat?.id);
   }
 
-  async function reply(ctx: Context, text: string): Promise<void> {
-    await ctx.reply(text, NO_PREVIEW);
+  function toKeyboard(buttons: Button[]): Markup.Markup<InlineKeyboardMarkup> {
+    return Markup.inlineKeyboard(
+      buttons.map(({ text, action }) => [Markup.button.callback(text, action)])
+    );
+  }
+
+  async function reply(ctx: Context, { text, buttons = [] }: Reply): Promise<void> {
+    const keyboard = buttons.length > 0 ? toKeyboard(buttons) : {};
+    await ctx.reply(text, { ...NO_PREVIEW, ...keyboard });
   }
 
   // Replaces the question with the answer, so that its buttons can't be pressed again.
-  async function replaceQuestion(ctx: Context, text: string): Promise<void> {
+  async function replaceQuestion(ctx: Context, { text }: Reply): Promise<void> {
     await ctx.answerCbQuery();
     await ctx.editMessageText(text);
   }
 
   // Only removes the button, so that the booking links stay usable.
   async function finish(ctx: Context): Promise<void> {
-    const text = await commands.stop(getChatId(ctx));
+    const stopReply = await commands.stop(getChatId(ctx));
     await ctx.answerCbQuery();
     await ctx.editMessageReplyMarkup(undefined);
-    await reply(ctx, text);
+    await reply(ctx, stopReply);
+  }
+
+  // Answers the press first, because a search can take longer than Telegram waits.
+  async function search(ctx: Context, serviceId: ServiceId): Promise<void> {
+    await ctx.answerCbQuery();
+    await reply(ctx, await commands.search(getChatId(ctx), serviceId));
+  }
+
+  async function rejectButton(ctx: Context): Promise<void> {
+    await ctx.answerCbQuery();
+    await reply(ctx, { text: "This button no longer works. Send /termin or /watch." });
+  }
+
+  // Service buttons are named "<action>:<service>".
+  function onServiceButton(
+    action: string,
+    handle: (ctx: Context, serviceId: ServiceId) => Promise<void>
+  ): void {
+    bot.action(new RegExp(`^${action}:(.+)$`), async (ctx, next) => {
+      const serviceId = ctx.match[1];
+      if (!isServiceId(serviceId)) return next();
+      await handle(ctx, serviceId);
+    });
   }
 
   function addCommands(): void {
     bot.start(async (ctx) => reply(ctx, await commands.start()));
-    bot.command("termin", async (ctx) => reply(ctx, await commands.termin(getChatId(ctx))));
+    bot.command("termin", async (ctx) => reply(ctx, await commands.termin()));
     bot.command("watch", async (ctx) => reply(ctx, await commands.watch(getChatId(ctx))));
     bot.command("stop", async (ctx) => reply(ctx, await commands.stop(getChatId(ctx))));
   }
 
   function addButtons(): void {
+    onServiceButton("termin", search);
     bot.action("watch", async (ctx) => replaceQuestion(ctx, await commands.watch(getChatId(ctx))));
     bot.action("stop", async (ctx) => replaceQuestion(ctx, await commands.stop(getChatId(ctx))));
     bot.action("done", finish);
+    bot.on("callback_query", rejectButton);
   }
 
   // A watch belongs to one chat, and in a group anyone could press its buttons.

@@ -3,7 +3,9 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import type { Update } from "telegraf/types";
+import type { ServiceId } from "../../config/preventive-services";
 import createBotService from "../bot";
+import type { Reply } from "../commands";
 import { createFakeTelegram } from "./fake-telegram";
 
 const chatId = 7;
@@ -36,10 +38,13 @@ afterEach(() => telegram.stop());
 
 function setup() {
   const commands = {
-    start: mock(async () => "start reply"),
-    termin: mock(async (_chatId: string) => "termin reply"),
-    watch: mock(async (_chatId: string) => "watch reply"),
-    stop: mock(async (_chatId: string) => "stop reply"),
+    start: mock(async (): Promise<Reply> => ({ text: "start reply" })),
+    termin: mock(async (): Promise<Reply> => ({ text: "termin reply" })),
+    search: mock(
+      async (_chatId: string, _serviceId: ServiceId): Promise<Reply> => ({ text: "search reply" })
+    ),
+    watch: mock(async (_chatId: string): Promise<Reply> => ({ text: "watch reply" })),
+    stop: mock(async (_chatId: string): Promise<Reply> => ({ text: "stop reply" })),
   };
   const service = createBotService({ commands, apiRoot: telegram.apiRoot });
   return { commands, service };
@@ -65,6 +70,24 @@ describe("commands", () => {
     ]);
   });
 
+  it("shows a reply's buttons below each other", async () => {
+    const { service, commands } = setup();
+    const buttons = [
+      { text: "Skin cancer screening", action: "termin:skin" },
+      { text: "Dentist check-up", action: "termin:dentist" },
+    ];
+    commands.termin.mockResolvedValueOnce({ text: "Pick one", buttons });
+
+    await service.handleUpdate(command("/termin"));
+
+    expect(telegram.calls[0].payload.reply_markup).toMatchObject({
+      inline_keyboard: [
+        [{ text: "Skin cancer screening", callback_data: "termin:skin" }],
+        [{ text: "Dentist check-up", callback_data: "termin:dentist" }],
+      ],
+    });
+  });
+
   it("ignores commands and buttons in groups", async () => {
     const { service, commands } = setup();
 
@@ -88,6 +111,32 @@ describe("commands", () => {
 });
 
 describe("buttons", () => {
+  it("answers the press before it searches the chosen service", async () => {
+    const { service, commands } = setup();
+    commands.search.mockImplementationOnce(async () => {
+      expect(getMethods()).toEqual(["answerCallbackQuery"]);
+      return { text: "search reply" };
+    });
+
+    await service.handleUpdate(press("termin:skin"));
+
+    expect(commands.search).toHaveBeenCalledWith("7", "skin");
+    expect(getMethods()).toEqual(["answerCallbackQuery", "sendMessage"]);
+  });
+
+  it.each(["termin:unknown", "termin:toString", "something-else"])(
+    "says that %s no longer works",
+    async (action) => {
+      const { service, commands } = setup();
+
+      await service.handleUpdate(press(action));
+
+      expect(commands.search).not.toHaveBeenCalled();
+      expect(getMethods()).toEqual(["answerCallbackQuery", "sendMessage"]);
+      expect(telegram.calls[1].payload.text).toContain("no longer works");
+    }
+  );
+
   it.each(["watch", "stop"])("replaces the question when %s is pressed", async (action) => {
     const { service } = setup();
 

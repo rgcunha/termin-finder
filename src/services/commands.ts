@@ -1,5 +1,9 @@
 import { client as defaultRedisClient, type IClient as IRedisClient } from "../clients/redis";
-import { preventiveServices } from "../config/preventive-services";
+import {
+  type PreventiveService,
+  preventiveServices,
+  type ServiceId,
+} from "../config/preventive-services";
 import {
   type AppointmentService,
   appointmentService as defaultAppointmentService,
@@ -20,11 +24,15 @@ export type CommandsDeps = {
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
 };
 
+export type Button = { text: string; action: string };
+export type Reply = { text: string; buttons?: Button[] };
+
 export interface ICommands {
-  start(): Promise<string>;
-  termin(chatId: string): Promise<string>;
-  watch(chatId: string): Promise<string>;
-  stop(chatId: string): Promise<string>;
+  start(): Promise<Reply>;
+  termin(): Promise<Reply>;
+  search(chatId: string, serviceId: ServiceId): Promise<Reply>;
+  watch(chatId: string): Promise<Reply>;
+  stop(chatId: string): Promise<Reply>;
 }
 
 const COOLDOWN_SECONDS = 60;
@@ -34,8 +42,8 @@ function createCommands({
   watchService = defaultWatchService,
   redisClient = defaultRedisClient,
 }: CommandsDeps = {}): ICommands {
-  async function start(): Promise<string> {
-    return [
+  async function start(): Promise<Reply> {
+    const text = [
       "👋 I look for free COVID-19 vaccination appointments in Berlin, for people with public insurance.",
       [
         "/termin shows the next free slots",
@@ -44,6 +52,18 @@ function createCommands({
       ].join("\n"),
       "I never book anything: you get a link to book on Doctolib yourself.",
     ].join("\n\n");
+    return { text };
+  }
+
+  function toServiceButtons(command: string): Button[] {
+    return Object.values(preventiveServices).map(({ id, name }) => ({
+      text: name,
+      action: `${command}:${id}`,
+    }));
+  }
+
+  async function termin(): Promise<Reply> {
+    return { text: "What would you like to book?", buttons: toServiceButtons("termin") };
   }
 
   // Returns false while the cooldown of an earlier search is still running.
@@ -52,44 +72,58 @@ function createCommands({
     return redisClient.setKeyIfAbsent(cooldownKey, true, COOLDOWN_SECONDS);
   }
 
-  async function getSearchReply(): Promise<string> {
-    const appointments = await appointmentService.searchAppointments("covid");
-    if (appointments.length > 0) return formatAppointments(appointments);
-    return `No free slots right now. Send /watch and I'll keep checking for ${WATCH_DAYS} days.`;
+  function explainNoPractices({ name, searchUrl }: PreventiveService): Reply {
+    const text = `${name}: I don't know any practices for this yet. You can look on Doctolib: ${searchUrl}`;
+    return { text };
   }
 
-  function explainFailure(err: unknown): string {
+  async function getSearchReply(service: PreventiveService): Promise<Reply> {
+    const appointments = await appointmentService.searchAppointments(service.id);
+    if (appointments.length > 0) return { text: formatAppointments(service, appointments) };
+    return { text: `${service.name}: no free slots right now.` };
+  }
+
+  function explainFailure({ searchUrl }: PreventiveService, err: unknown): Reply {
     if (err instanceof SearchPausedError) {
-      return `Searches are paused for now. You can look on Doctolib yourself: ${preventiveServices.covid.searchUrl}`;
+      return {
+        text: `Searches are paused for now. You can look on Doctolib yourself: ${searchUrl}`,
+      };
     }
     logger.error("Search failed", { error: errorMessage(err) });
-    return `The search didn't work. Please try again later, or look on Doctolib: ${preventiveServices.covid.searchUrl}`;
+    return {
+      text: `The search didn't work. Please try again later, or look on Doctolib: ${searchUrl}`,
+    };
   }
 
-  async function termin(chatId: string): Promise<string> {
+  async function search(chatId: string, serviceId: ServiceId): Promise<Reply> {
+    const service = preventiveServices[serviceId];
+    if (!appointmentService.hasPractices(serviceId)) return explainNoPractices(service);
     const canSearch = await startCooldown(chatId);
-    if (!canSearch) return "You can search once a minute. Please try again in a moment.";
+    if (!canSearch) return { text: "You can search once a minute. Please try again in a moment." };
     try {
-      return await getSearchReply();
+      return await getSearchReply(service);
     } catch (err) {
-      return explainFailure(err);
+      return explainFailure(service, err);
     }
   }
 
-  async function watch(chatId: string): Promise<string> {
+  async function watch(chatId: string): Promise<Reply> {
     const { endsAt } = await watchService.startWatch(chatId);
     const endDate = formatDate(new Date(endsAt));
-    return `👀 I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when there are new free slots. Send /stop to end this earlier.`;
+    return {
+      text: `👀 I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when there are new free slots. Send /stop to end this earlier.`,
+    };
   }
 
-  async function stop(chatId: string): Promise<string> {
+  async function stop(chatId: string): Promise<Reply> {
     await watchService.stopWatch(chatId);
-    return "Stopped. I no longer check for you, and your data is deleted.";
+    return { text: "Stopped. I no longer check for you, and your data is deleted." };
   }
 
   return {
     start,
     termin,
+    search,
     watch,
     stop,
   };

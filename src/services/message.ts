@@ -1,3 +1,4 @@
+import type { PreventiveService } from "../config/preventive-services";
 import type { Appointment } from "./appointment";
 import { TIME_ZONE } from "./watch";
 
@@ -30,8 +31,9 @@ function formatAppointment({ practiceName, slots, url }: Appointment): string {
   return [practiceName, ...slots.map(formatSlot), url].join("\n");
 }
 
-export function formatAppointments(appointments: Appointment[]): string {
-  return ["📆 Free COVID-19 vaccination slots:", ...appointments.map(formatAppointment)].join(
-    "\n\n"
-  );
+export function formatAppointments(
+  { name }: PreventiveService,
+  appointments: Appointment[]
+): string {
+  return [`📆 ${name}: free slots`, ...appointments.map(formatAppointment)].join("\n\n");
 }
