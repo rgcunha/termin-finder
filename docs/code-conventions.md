@@ -59,8 +59,9 @@ return pickSlots(searchResults);
 ## Naming and comments
 
 15. **Use plain verbs** (`getUsers`, `addUser`, `sendAppointments`), `is…` or `has…` for yes/no, and full words. The noun says what comes back: `searchSlots` returns slots, so a function that returns slots isn't called `searchPractices`.
-16. **Name variables after their type**, with a word in front that says which ones: a `SlotSearch[]` is `slotSearches`, and the ones that failed are `failedSlotSearches`, not `failed`.
-17. **Let names explain what the code does.** Comment only on a _why_ that the code can't show, such as a limit set by Doctolib.
+16. **Keep `get`, `add`, `update` and `del` for data sources**, such as Redis or an API. Use `to…` for a function that only converts its input: `getWatches()` reads from Redis, `toAppointments(slotSearches)` maps. Reading a value an object already holds, such as `getChatId(ctx)`, can stay `get`.
+17. **Name variables after their type**, with a word in front that says which ones: a `SlotSearch[]` is `slotSearches`, and the ones that failed are `failedSlotSearches`, not `failed`.
+18. **Let names explain what the code does.** Comment only on a _why_ that the code can't show, such as a limit set by Doctolib.
 
 ## Checks
 

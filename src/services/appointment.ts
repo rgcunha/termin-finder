@@ -59,7 +59,7 @@ function createAppointmentService({
     return byTime(a.slots[0], b.slots[0]);
   }
 
-  function getFreeDays({ availabilities }: AvailabilitySearchResults): string[][] {
+  function toFreeDays({ availabilities }: AvailabilitySearchResults): string[][] {
     const days = availabilities.map(({ slots }) => slots.toSorted(byTime));
     return days.filter((slots) => slots.length > 0);
   }
@@ -67,7 +67,7 @@ function createAppointmentService({
   // Offers a choice of times: the first and last slot of the first free day and the first slot of
   // the next one, filled up with the earliest other slots.
   function pickSlots(searchResults: AvailabilitySearchResults): string[] {
-    const days = getFreeDays(searchResults);
+    const days = toFreeDays(searchResults);
     const [firstDay = [], nextDay = []] = days;
     const preferredSlots = [...firstDay.slice(0, 1), ...firstDay.slice(-1), ...nextDay.slice(0, 1)];
     const uniqueSlots = [...new Set([...preferredSlots, ...days.flat()])];
@@ -140,7 +140,7 @@ function createAppointmentService({
     return Array.fromAsync(practices, (practice) => trySearchSlots(practice));
   }
 
-  function getAppointments(slotSearches: SlotSearch[]): Appointment[] {
+  function toAppointments(slotSearches: SlotSearch[]): Appointment[] {
     const nonEmptySlotSearches = slotSearches.filter(({ slots }) => slots.length > 0);
     return nonEmptySlotSearches.map(({ practice, slots }) => ({
       practiceName: practice.name,
@@ -163,7 +163,7 @@ function createAppointmentService({
   async function searchVaccinationAppointments(): Promise<Appointment[]> {
     if (practices.length === 0) throw new Error("No practices configured");
     const slotSearches = await searchSlotsInAllPractices();
-    const appointments = getAppointments(slotSearches);
+    const appointments = toAppointments(slotSearches);
     if (appointments.length === 0) checkAllSearched(slotSearches);
     return appointments.toSorted(bySoonestSlot).slice(0, MAX_PRACTICES);
   }

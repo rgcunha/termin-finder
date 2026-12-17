@@ -26,7 +26,7 @@ function createAppointmentSearchProcessor({
     return Date.parse(watch.endsAt) > startedAt.getTime();
   }
 
-  function getSlots(appointments: Appointment[]): string[] {
+  function toSlots(appointments: Appointment[]): string[] {
     return appointments.flatMap(({ url, slots }) => slots.map((slot) => `${url} ${slot}`));
   }
 
@@ -46,7 +46,7 @@ function createAppointmentSearchProcessor({
   }
 
   async function sendNewSlots(watch: Watch, appointments: Appointment[]): Promise<void> {
-    const slots = getSlots(appointments);
+    const slots = toSlots(appointments);
     const newSlots = slots.filter((slot) => !watch.sentSlots.includes(slot));
     if (newSlots.length === 0) return;
     await sendSlots(watch.chatId, appointments);
