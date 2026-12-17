@@ -200,7 +200,7 @@ sequenceDiagram
 
 ## Tasks
 
-- [ ] **T1 – Client against the real service** (riskiest step): the client, `CheckupId`, `HEALTH_PROFILE_URL` in both env files and Compose. Then by hand: start only the service and its database in a throwaway Compose project (`-p health-profile-test`, throwaway password, as in P02 T5), `PUT` a profile with `curl`, and call the client's four functions against it from `bun -e`; remove that project's volume afterwards · covers: AC-10 · test: `health-profile.test.ts` against a local fake server that answers with P02's JSON (Basic auth sent, 404 → null, 500 and a closed port → `HealthProfileError` whose message contains no ID)
+- [x] **T1 – Client against the real service** (riskiest step): the client, `CheckupId`, `HEALTH_PROFILE_URL` in both env files and Compose. Then by hand: start only the service and its database in a throwaway Compose project (`-p health-profile-test`, throwaway password, as in P02 T5), `PUT` a profile with `curl`, and call the client's four functions against it from `bun -e`; remove that project's volume afterwards · covers: AC-10 · test: `health-profile.test.ts` against a local fake server that answers with P02's JSON (Basic auth sent, 404 → null, 500 and a closed port → `HealthProfileError` whose message contains no ID)
 - [ ] **T2 – `/checkups` and the overview**: `telegram-reply.ts`, `showCheckups` with the overview and a text-only consent message, `formatCoverages`, `/checkups` and the `checkups` dependency in the bot · covers: AC-5, AC-10 · test: `message.test.ts` (wording for each kind of coverage, the age group, sources), `checkups.test.ts` (overview, consent on 404, "Service down" and a log output without the ID), `bot.test.ts` (`/checkups` replies)
 - [ ] **T3 – Consent and questions**: consent buttons, the answers string and the questions, saving after the last answer, `editReply`, the new old-button text · covers: AC-1, AC-2, AC-3, AC-4, AC-11 · test: `checkup-questions.test.ts` (each step, "Earlier", invalid strings, a question made on 31 Dec and answered on 1 Jan, year options at 23:30 UTC on 31 Dec), `checkups.test.ts` (nothing stored until the last answer, then the overview), `bot.test.ts` (buttons edit the message, a forged `ans:` gets the old-button reply)
 - [ ] **T4 – Overview buttons**: search, "I've been" and "Change answers" · covers: AC-6, AC-7, AC-8 · test: `checkups.test.ts` (buttons only for check-ups covered now; "I've been" keeps the other dates and uses the half-year for the dentist; change asks without consent and keeps the old answers until the last; "I've been" and change after `/stop` → consent, nothing stored), `bot.test.ts` (`been:` sends a new message)
@@ -209,6 +209,8 @@ sequenceDiagram
 
 ## Decisions
 
+- Tests and code are committed together, as in P01 and P02: the pre-commit hook runs `tsc`, which rejects a test that imports a module that doesn't exist yet.
+- T1's check against the real service: profile, coverage, replace, delete, a 400 and a 401 all came back as the client expects, and the service's log held no user ID.
 - The profile ID is the private chat's ID, which equals the Telegram user ID. The bot only works in private chats.
 - `/stop` asks the service to delete even when the user never answered; the service answers 204 either way.
 - "I've been" records whichever check-up its button names, also one that a stale overview showed as covered. Checking the coverage first would cost a request for a case that harms no one.

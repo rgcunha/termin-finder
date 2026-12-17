@@ -9,6 +9,8 @@ services:
     environment:
       PORT: "3001"
       REDIS_URL: redis://redis:6379
+      # No depends_on: the bot starts without it and says so when it's needed.
+      HEALTH_PROFILE_URL: http://health-profile-service:3002
     ports:
       - "127.0.0.1:3001:3001"
     depends_on:

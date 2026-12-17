@@ -1,5 +1,9 @@
 export type ServiceId = "skin" | "checkup" | "dentist" | "covid";
 
+// The check-ups that the health profile service knows. Its CheckupId must change with this one.
+export type CheckupId = Exclude<ServiceId, "covid">;
+export const checkupIds: CheckupId[] = ["skin", "checkup", "dentist"];
+
 export type PreventiveService = {
   id: ServiceId;
   name: string;
