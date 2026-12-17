@@ -4,7 +4,7 @@ import {
   HealthProfileError,
   type IClient as IHealthProfileClient,
 } from "../clients/health-profile";
-import { type CheckupId, preventiveServices } from "../config/preventive-services";
+import { type CheckupId, isCheckupId, preventiveServices } from "../config/preventive-services";
 import {
   parseAnswers,
   toAgeQuestion,
@@ -79,8 +79,10 @@ function createCheckups({
       healthProfileClient.getCoverages(chatId),
     ]);
     if (!profile || !coverages) return toConsent();
-    const text = formatCoverages(profile.ageGroup, coverages);
-    return { text, buttons: toOverviewButtons(coverages) };
+    // The service may know check-ups that this version of the bot doesn't.
+    const knownCoverages = coverages.filter(({ checkupId }) => isCheckupId(checkupId));
+    const text = formatCoverages(profile.ageGroup, knownCoverages);
+    return { text, buttons: toOverviewButtons(knownCoverages) };
   }
 
   // The error's message names neither the user nor the answers, so it's safe to log.

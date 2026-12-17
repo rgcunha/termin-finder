@@ -32,10 +32,13 @@ const coverages: Coverage[] = [
   },
 ];
 
-type SetupOptions = { now?: string };
+type SetupOptions = { now?: string; storedCoverages?: Coverage[] };
 
-function setup({ now = "2026-12-18T10:00:00.000Z" }: SetupOptions = {}) {
-  const healthProfile = createFakeHealthProfile(coverages);
+function setup({
+  now = "2026-12-18T10:00:00.000Z",
+  storedCoverages = coverages,
+}: SetupOptions = {}) {
+  const healthProfile = createFakeHealthProfile(storedCoverages);
   const logger = { error: mock((_message: string, _payload?: Record<string, unknown>) => {}) };
   const checkups = createCheckups({
     healthProfileClient: healthProfile.client,
@@ -55,6 +58,18 @@ describe("/checkups", () => {
     expect(text).toContain("age 35–59");
     expect(text).toContain("• Skin cancer screening: covered again from 2027");
     expect(text).toContain("• General check-up: covered now");
+  });
+
+  it("leaves out check-ups the bot doesn't know, such as one the service added later", async () => {
+    const unknownCoverage = { ...coverages[1], checkupId: "flu" } as unknown as Coverage;
+    const { checkups, healthProfile } = setup({ storedCoverages: [...coverages, unknownCoverage] });
+    healthProfile.profiles.set(chatId, profile);
+
+    const { text, buttons } = await checkups.showCheckups(chatId);
+
+    expect(text).toContain("• General check-up: covered now");
+    expect(text).not.toContain("flu");
+    expect(JSON.stringify(buttons)).not.toContain("flu");
   });
 
   it("asks for consent when nothing is stored, and stores nothing", async () => {

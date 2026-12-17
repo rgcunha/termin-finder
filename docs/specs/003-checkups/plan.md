@@ -19,7 +19,7 @@
 - AC-8: WHEN a user presses `[Change answers]` THE bot SHALL ask the questions again without asking for consent, and replace the stored answers only after the last answer. WHEN no answers are stored any more (after `/stop`) THE bot SHALL ask for consent instead.
 - AC-9: WHEN a user sends `/stop` THE bot SHALL also delete their answers. WHEN the service can't be reached THE bot SHALL still end the watches and say that the answers weren't deleted and to send `/stop` again later.
 - AC-10: WHEN the service can't be reached or fails THE bot SHALL say so and suggest trying later, and its log entry SHALL contain neither the user ID nor any answer.
-- AC-11: WHEN a user presses a checkup button with data the bot didn't create (an unknown age group, a malformed date, a year outside the last five or in the future, a future half-year, an unknown check-up) THE bot SHALL say that the button no longer works, without calling the service.
+- AC-11: WHEN a user presses a checkup button with data the bot didn't create (an unknown age group, a malformed date, a year outside the last five or in the future, a dentist half-year other than the current one or the one before, an unknown check-up) THE bot SHALL say that the button no longer works, without calling the service.
 - AC-12: `/start` SHALL list `/checkups`.
 
 ## UI states
@@ -126,7 +126,7 @@ The overview needs the age group, which the coverage response doesn't carry, so 
 - The new actions are registered before the catch-all `bot.on("callback_query", rejectButton)`, and a bad `ans:` or `been:` calls `next()`, as `onServiceButton` does.
 - Every press is answered (`answerCbQuery`) before the service is called, as today.
 
-**What the bot could have sent** (AC-11): an age group from the list; years from four years back to this year in Berlin, or `-`; for the dentist, a half-year up to the current one, or `-`. The extra year and the older half-years cover a question shown on 31 December and answered on 1 January.
+**What the bot could have sent** (AC-11): an age group from the list; years from four years back to this year in Berlin, or `-`; for the dentist, the current half-year or the one before, or `-`. The extra year and the earlier half-year cover a question shown on the last day of a half-year and answered the next day.
 
 ```mermaid
 sequenceDiagram
@@ -221,6 +221,8 @@ sequenceDiagram
 - `createCheckups` takes the `logger` as a dependency, so that a test can check what it logs.
 
 - The 👤 run of the whole flow in Telegram (T6) is the owner's, because `docker compose up` repoints the live webhook. It was still to do when T6 was committed.
+
+- The overview leaves out check-ups that the bot doesn't know, so a check-up added to the service first doesn't break `/checkups`.
 
 ## Cut
 

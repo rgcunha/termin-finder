@@ -89,6 +89,7 @@ describe("parseAnswers", () => {
     const newYear = new Date("2027-01-01T08:00:00.000Z");
 
     expect(parseAnswers("35-59.2023.2023.2026-H2", newYear)).not.toBeNull();
+    expect(parseAnswers("35-59.2023.2023.2027-H1", newYear)).not.toBeNull();
   });
 
   it.each([
@@ -103,6 +104,8 @@ describe("parseAnswers", () => {
     "35-59.2025.2025.2025",
     "35-59.2025.2025.2027-H1",
     "35-59.2025.2025.2026-H3",
+    "35-59.2025.2025.2025-H2",
+    "35-59.2025.2025.1900-H1",
     "35-59.-.-.-.-",
   ])("rejects %p, which the bot can't have sent", (answersText) => {
     expect(parseAnswers(answersText, now)).toBeNull();

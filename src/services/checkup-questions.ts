@@ -44,9 +44,15 @@ function isYear(value: string, now: Date): boolean {
   return year >= currentYear - YEARS_BACK && year <= currentYear;
 }
 
-// Half-years in this format sort as text.
+function toPreviousHalfYear(now: Date): Period {
+  const { year, month } = toYearMonth(now);
+  return month <= 6 ? `${year - 1}-H2` : `${year}-H1`;
+}
+
+// The bot offers only the current half-year. The one before covers a question shown on
+// 30 June or 31 December and answered the next day.
 function isHalfYear(value: string, now: Date): boolean {
-  return /^\d{4}-H[12]$/.test(value) && value <= toCurrentHalfYear(now);
+  return value === toCurrentHalfYear(now) || value === toPreviousHalfYear(now);
 }
 
 function isPeriod(value: string, checkupId: CheckupId, now: Date): boolean {
