@@ -20,7 +20,7 @@ import {
 
 export type CommandsDeps = {
   appointmentService?: AppointmentService;
-  watchService?: Pick<WatchService, "startWatch" | "stopWatch">;
+  watchService?: Pick<WatchService, "startWatch" | "stopWatches">;
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
 };
 
@@ -108,7 +108,7 @@ function createCommands({
   }
 
   async function watch(chatId: string): Promise<Reply> {
-    const { endsAt } = await watchService.startWatch(chatId);
+    const { endsAt } = await watchService.startWatch(chatId, "covid");
     const endDate = formatDate(new Date(endsAt));
     return {
       text: `👀 I'll check every day at ${formatHours(WATCH_HOURS)} until ${endDate} and message you when there are new free slots. Send /stop to end this earlier.`,
@@ -116,7 +116,7 @@ function createCommands({
   }
 
   async function stop(chatId: string): Promise<Reply> {
-    await watchService.stopWatch(chatId);
+    await watchService.stopWatches(chatId);
     return { text: "Stopped. I no longer check for you, and your data is deleted." };
   }
 

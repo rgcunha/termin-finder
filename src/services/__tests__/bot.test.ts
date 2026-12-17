@@ -160,10 +160,11 @@ describe("messages from the jobs worker", () => {
   it("sends slots with a button to stop", async () => {
     const { service } = setup();
 
-    await service.sendSlots("7", [appointment]);
+    await service.sendSlots("7", "skin", [appointment]);
 
     const [{ payload }] = telegram.calls;
     expect(payload.chat_id).toBe("7");
+    expect(payload.text).toContain("Skin cancer screening");
     expect(payload.text).toContain("https://example.test/1");
     expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"done"');
   });
@@ -171,10 +172,10 @@ describe("messages from the jobs worker", () => {
   it("asks whether to keep checking", async () => {
     const { service } = setup();
 
-    await service.askToWatchAgain("7");
+    await service.askToWatchAgain("7", "skin");
 
     const [{ payload }] = telegram.calls;
-    expect(payload.text).toContain("3 days are over");
+    expect(payload.text).toContain("Skin cancer screening: your 3 days are over");
     expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"watch"');
   });
 });

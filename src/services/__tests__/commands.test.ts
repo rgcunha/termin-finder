@@ -134,9 +134,10 @@ describe("/watch", () => {
 });
 
 describe("/stop", () => {
-  it("ends the watch", async () => {
+  it("ends every watch", async () => {
     const { commands, watchService } = setup();
-    await commands.watch(chatId);
+    await watchService.startWatch(chatId, "skin");
+    await watchService.startWatch(chatId, "dentist");
 
     expect((await commands.stop(chatId)).text).toContain("deleted");
     expect(await watchService.getWatches()).toEqual([]);

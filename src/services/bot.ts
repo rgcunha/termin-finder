@@ -13,8 +13,8 @@ export type BotService = {
   handleWebhook(): Handler;
   handleUpdate(update: Update): Promise<void>;
   registerWebhook(): Promise<true>;
-  sendSlots(chatId: string, appointments: Appointment[]): Promise<void>;
-  askToWatchAgain(chatId: string): Promise<void>;
+  sendSlots(chatId: string, serviceId: ServiceId, appointments: Appointment[]): Promise<void>;
+  askToWatchAgain(chatId: string, serviceId: ServiceId): Promise<void>;
 };
 
 export type BotServiceDeps = {
@@ -52,21 +52,23 @@ function createBotService({
     return bot.telegram.setWebhook(`${process.env.URL}${webhookPath}`);
   }
 
-  async function sendSlots(chatId: string, appointments: Appointment[]): Promise<void> {
-    await bot.telegram.sendMessage(
-      chatId,
-      formatAppointments(preventiveServices.covid, appointments),
-      {
-        ...NO_PREVIEW,
-        ...Markup.inlineKeyboard([Markup.button.callback("✅ I'm done, stop checking", "done")]),
-      }
-    );
+  async function sendSlots(
+    chatId: string,
+    serviceId: ServiceId,
+    appointments: Appointment[]
+  ): Promise<void> {
+    const text = formatAppointments(preventiveServices[serviceId], appointments);
+    await bot.telegram.sendMessage(chatId, text, {
+      ...NO_PREVIEW,
+      ...Markup.inlineKeyboard([Markup.button.callback("✅ I'm done, stop checking", "done")]),
+    });
   }
 
-  async function askToWatchAgain(chatId: string): Promise<void> {
+  async function askToWatchAgain(chatId: string, serviceId: ServiceId): Promise<void> {
+    const { name } = preventiveServices[serviceId];
     await bot.telegram.sendMessage(
       chatId,
-      `⌛ Your ${WATCH_DAYS} days are over. Should I keep checking for ${WATCH_DAYS} more?`,
+      `⌛ ${name}: your ${WATCH_DAYS} days are over. Should I keep checking for ${WATCH_DAYS} more?`,
       Markup.inlineKeyboard([
         Markup.button.callback(`Yes, ${WATCH_DAYS} more days`, "watch"),
         Markup.button.callback("No, stop", "stop"),

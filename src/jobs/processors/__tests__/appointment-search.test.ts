@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import type Queue from "bull";
 import { createFakeRedis } from "../../../clients/__tests__/fake-redis";
+import type { ServiceId } from "../../../config/preventive-services";
 import type { Appointment } from "../../../services/appointment";
 import { SearchPausedError } from "../../../services/slot";
 import createWatchService from "../../../services/watch";
@@ -13,24 +14,30 @@ const appointment: Appointment = {
   url: "https://example.test/1",
 };
 
-// Starts one watch per user at `startedAt`; jobs run at whatever time `clock.now` is set to.
+// Starts one watch per user and service at `startedAt`; jobs run at whatever time `clock.now` is set to.
 async function setup({
   search = async () => [],
   chatIds = ["1"],
+  serviceIds = ["skin"],
   startedAt = "2026-12-16T09:00:00.000Z",
 }: {
-  search?: () => Promise<Appointment[]>;
+  search?: (serviceId: ServiceId) => Promise<Appointment[]>;
   chatIds?: string[];
+  serviceIds?: ServiceId[];
   startedAt?: string;
 }) {
   const clock = { now: new Date(startedAt) };
   const now = () => clock.now;
   const watchService = createWatchService({ redisClient: createFakeRedis().client, now });
-  for (const id of chatIds) await watchService.startWatch(id);
+  for (const chatId of chatIds) {
+    for (const serviceId of serviceIds) await watchService.startWatch(chatId, serviceId);
+  }
 
   const searchAppointments = mock(search);
-  const sendSlots = mock(async (_chatId: string, _appointments: Appointment[]) => {});
-  const askToWatchAgain = mock(async (_chatId: string) => {});
+  const sendSlots = mock(
+    async (_chatId: string, _serviceId: ServiceId, _appointments: Appointment[]) => {}
+  );
+  const askToWatchAgain = mock(async (_chatId: string, _serviceId: ServiceId) => {});
   const processor = createAppointmentSearchProcessor({
     appointmentService: { searchAppointments },
     watchService,
@@ -66,8 +73,45 @@ describe("appointment search processor", () => {
 
     expect(searchAppointments).toHaveBeenCalledTimes(1);
     expect(sendSlots.mock.calls.map(([chatId]) => chatId)).toEqual(["1", "2"]);
-    expect(sendSlots.mock.calls[0][1]).toEqual([appointment]);
+    expect(sendSlots.mock.calls[0]).toEqual(["1", "skin", [appointment]]);
     expect(await watchService.getWatches()).toHaveLength(2);
+  });
+
+  it("searches each watched service once, one after the other", async () => {
+    let running = 0;
+    const { runAt, searchAppointments, sendSlots } = await setup({
+      search: async (serviceId) => {
+        running += 1;
+        expect(running).toBe(1);
+        await Bun.sleep(1);
+        running -= 1;
+        return serviceId === "skin" ? [appointment] : [];
+      },
+      chatIds: ["1", "2"],
+      serviceIds: ["skin", "dentist"],
+    });
+
+    await runAt("2026-12-17T08:00:00.000Z");
+
+    expect(searchAppointments.mock.calls).toEqual([["skin"], ["dentist"]]);
+    expect(sendSlots.mock.calls.map(([chatId, serviceId]) => [chatId, serviceId])).toEqual([
+      ["1", "skin"],
+      ["2", "skin"],
+    ]);
+  });
+
+  it("still checks the other services when one search fails", async () => {
+    const { runAt, sendSlots } = await setup({
+      search: async (serviceId) => {
+        if (serviceId === "skin") throw new Error("timeout");
+        return [appointment];
+      },
+      serviceIds: ["skin", "dentist"],
+    });
+
+    await runAt("2026-12-17T08:00:00.000Z");
+
+    expect(sendSlots.mock.calls).toEqual([["1", "dentist", [appointment]]]);
   });
 
   it("only messages again when there are new slots", async () => {
@@ -111,7 +155,7 @@ describe("appointment search processor", () => {
     await runAt("2026-12-17T08:00:00.000Z");
     await runAt("2026-12-19T12:00:00.000Z");
 
-    expect(askToWatchAgain.mock.calls).toEqual([["1"]]);
+    expect(askToWatchAgain.mock.calls).toEqual([["1", "skin"]]);
     expect(await watchService.getWatches()).toEqual([]);
   });
 
@@ -123,7 +167,7 @@ describe("appointment search processor", () => {
         return [appointment];
       },
     });
-    stopDuringSearch.run = () => watchService.stopWatch("1");
+    stopDuringSearch.run = () => watchService.stopWatches("1");
 
     await runAt("2026-12-17T08:00:00.000Z");
 
@@ -161,7 +205,7 @@ describe("appointment search processor", () => {
 
       expect(searchAppointments).toHaveBeenCalledTimes(9);
       expect(sendSlots).not.toHaveBeenCalled();
-      expect(askToWatchAgain.mock.calls).toEqual([["1"]]);
+      expect(askToWatchAgain.mock.calls).toEqual([["1", "skin"]]);
       expect(await watchService.getWatches()).toEqual([]);
     }
   );
