@@ -11,7 +11,7 @@ These come from the code as it was written by hand in 2021 (up to `ae2830e`). Th
 3. **Export three things from a factory module:** its type, a ready-made instance and the factory as default.
 4. **Write the contract first.** An explicit type lists what the factory returns. Data shapes use `type`; clients and infrastructure use an `I…` interface.
 5. **Pass dependencies to the factory**, with the real ones as defaults, so that tests can pass fakes.
-6. **Investigate a file of more than 100 lines.** It may have grown to cover two subjects that read better apart: `slot.ts` finds the free slots at one practice, `appointment.ts` combines all practices. Splitting isn't required: up to 200 lines is fine when the file covers one subject. Test files can be longer.
+6. **Investigate a file of more than 100 lines.** It may have grown to cover two subjects that read better apart: `slot.ts` finds the free slots at one practice, `appointment.ts` combines all practices. If types take up most of the space, give the module its own folder and move them to a file next to it: `slot/index.ts` and `slot/types.ts`. Neither is required: up to 200 lines is fine when the file covers one subject. Test files can be longer.
 
 ```ts
 export type UserService = {
