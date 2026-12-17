@@ -46,11 +46,11 @@ function createCommands({
 }: CommandsDeps = {}): ICommands {
   async function start(): Promise<Reply> {
     const text = [
-      "👋 I look for free COVID-19 vaccination appointments in Berlin, for people with public insurance.",
+      "👋 I look for free appointments for preventive check-ups and COVID-19 vaccinations in Berlin, for people with public insurance.",
       [
-        "/termin shows the next free slots",
-        `/watch checks ${WATCH_HOURS.length} times a day for ${WATCH_DAYS} days and sends you new free slots`,
-        "/stop ends the checks and deletes your data",
+        "/termin shows the next free slots for a service you choose",
+        `/watch checks a service ${WATCH_HOURS.length} times a day for ${WATCH_DAYS} days and sends you new free slots`,
+        "/stop ends all checks and deletes your data",
       ].join("\n"),
       "I never book anything: you get a link to book on Doctolib yourself.",
     ].join("\n\n");

@@ -1,6 +1,6 @@
 # 001 – Choose a service in /termin and /watch: Plan
 
-- **Status:** Approved
+- **Status:** Done
 - **Intent:** docs/intents/preventive-checkups.md
 - **Roadmap:** P01
 - **Timebox:** about 1 hour of the intent's half day, including review
@@ -165,7 +165,7 @@ sequenceDiagram
 - [x] **T3 – Choose a service in `/termin`**: replies with buttons, the service's name and link in messages, and an answer to unknown buttons. The existing watch buttons keep working · covers: AC-1, AC-2, AC-4, AC-5, AC-6, AC-12 · test: `commands.test.ts`, `message.test.ts`, `bot.test.ts`
 - [x] **T4 – Watches per service**: new key, and the job searches each watched service once. `/watch` still passes COVID-19, and `/stop` calls `stopWatches` · covers: AC-8, AC-11 · test: `watch.test.ts`, `appointment-search.test.ts`, `commands.test.ts`
 - [x] **T5 – Choose a service in `/watch`**: service buttons, "Keep looking", "Keep checking?" and "I'm done" for one service. Retires the old `watch`, `stop` and `done` buttons · covers: AC-3, AC-4, AC-7, AC-9, AC-10, AC-12 · test: `commands.test.ts`, `bot.test.ts`
-- [ ] **T6 – Docs**: `/start` text, README (commands, how the job searches, the limit across services, adding a practice) and the description in `AGENTS.md`; plan status → Done · covers: — · test: `commands.test.ts` (`/start`)
+- [x] **T6 – Docs**: `/start` text, README (commands, how the job searches, the limit across services, adding a practice) and the description in `AGENTS.md`; plan status → Done · covers: — · test: `commands.test.ts` (`/start`)
 
 ## Decisions
 
