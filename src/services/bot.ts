@@ -58,12 +58,8 @@ function createBotService({
     appointments: Appointment[]
   ): Promise<void> {
     const text = formatAppointments(preventiveServices[serviceId], appointments);
-    await bot.telegram.sendMessage(chatId, text, {
-      ...NO_PREVIEW,
-      ...Markup.inlineKeyboard([
-        Markup.button.callback("✅ I'm done, stop checking", `done:${serviceId}`),
-      ]),
-    });
+    const button = { text: "✅ I'm done, stop checking", action: `done:${serviceId}` };
+    await bot.telegram.sendMessage(chatId, text, { ...NO_PREVIEW, ...toKeyboard([button]) });
   }
 
   async function askToWatchAgain(chatId: string, serviceId: ServiceId): Promise<void> {

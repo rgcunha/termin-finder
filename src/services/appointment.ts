@@ -87,8 +87,9 @@ function createAppointmentService({
   }
 
   async function searchAppointments(serviceId: ServiceId): Promise<Appointment[]> {
-    if (!hasPractices(serviceId)) throw new Error(`No practices configured for ${serviceId}`);
-    const slotSearches = await searchSlotsInPractices(getPractices(serviceId));
+    const servicePractices = getPractices(serviceId);
+    if (servicePractices.length === 0) throw new Error(`No practices configured for ${serviceId}`);
+    const slotSearches = await searchSlotsInPractices(servicePractices);
     const appointments = toAppointments(slotSearches);
     if (appointments.length === 0) checkAllSearched(slotSearches);
     return appointments.toSorted(bySoonestSlot).slice(0, MAX_PRACTICES);
