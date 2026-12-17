@@ -1,6 +1,6 @@
 # 002 – Health profile service: Plan
 
-- **Status:** Approved
+- **Status:** Done
 - **Intent:** docs/intents/preventive-checkups.md
 - **Roadmap:** P02
 - **Timebox:** part of the intent's half day for P01 to P04. P02 gets about an hour, including review, like P01. If T1 isn't green in CI after 20 minutes, the Kotlin linter goes
@@ -226,7 +226,7 @@ Tests are in `health-profile-service/src/test/kotlin/`. Tests that start the app
 - [x] **T3 – Password**: `WebSecurityConfig` and the check at startup, before any route exists. Tests use an obviously fake password, so the secret scan ignores it · covers: AC-11 · test: `SecurityIntTest` (401 without the password, 404 with it on an unknown path, no start with a short one)
 - [x] **T4 – Profiles and coverage**: the four routes, validation, repository and log settings · covers: AC-1, AC-2, AC-3, AC-4, AC-10, AC-12 · test: `ProfilesControllerIntTest`, `LogPrivacyIntTest` (unreadable body, invalid period, failing database)
 - [x] **T5 – Docker Compose**: Dockerfile, the two containers and the password in `.env.example` · covers: AC-12, AC-13 · test: by hand, with a throwaway password, in a separate Compose project (`-p health-profile-test`) with only these two containers, so the bot doesn't start and no real volume is touched: `PUT`, restart, `GET`, `DELETE`, then a duplicate insert with `psql`. No ID may appear in either log. Remove that project's volume afterwards
-- [ ] **T6 – Docs**: README (configuration, Compose, structure, commands), `AGENTS.md` (stack, commands), a short Kotlin section in `docs/code-conventions.md`; plan status → Done · covers: — · test: —
+- [x] **T6 – Docs**: README (configuration, Compose, structure, commands), `AGENTS.md` (stack, commands), a short Kotlin section in `docs/code-conventions.md`; plan status → Done · covers: — · test: —
 
 ## Decisions
 

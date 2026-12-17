@@ -26,6 +26,28 @@ The project runs as two processes that share a Redis instance:
   - **Appointment search**, every day at 9:00, 13:00 and 18:00 Berlin time: searches each watched service once for everyone watching it, and not at all when nobody is.
   - **Health check**, every minute: requests `URL/api/health`, to confirm the web app is reachable from outside.
 
+### Health profile service
+
+`health-profile-service/` is a separate Kotlin service with its own Postgres. It stores a user's age group and when they last had each check-up, and works out which check-ups public insurance covers now, or from when. The bot doesn't use it yet.
+
+It knows nothing about Telegram, so other apps could use it too. It stores only facts and works out the coverage on every request, so a changed rule applies to everyone at once. The rules are in `domain/service/CoverageRules.kt`, each with its official source and the date it was last checked.
+
+| Route                             | Does                                               |
+| --------------------------------- | -------------------------------------------------- |
+| `PUT /profiles/{userId}`          | Stores a profile in place of the earlier one       |
+| `GET /profiles/{userId}`          | Returns the profile                                |
+| `DELETE /profiles/{userId}`       | Deletes everything about the user                  |
+| `GET /profiles/{userId}/coverage` | Says which check-ups are covered now, or from when |
+| `GET /actuator/health`            | Says whether the service can reach its database    |
+
+All routes except the health check need Basic auth, with the username `termin-finder` and `HEALTH_PROFILE_PASSWORD`. A profile looks like this:
+
+```json
+{ "ageGroup": "35-59", "lastCheckups": { "skin": "2025", "dentist": "2026-H2" } }
+```
+
+User IDs and profiles never appear in the logs, also when a request fails. The design and its reasons are in `docs/specs/002-health-profile-service/plan.md` and `docs/adr/0002-kotlin-health-profile-service.md`.
+
 ### Limits on Doctolib requests
 
 Doctolib has no public API. The bot uses the request behind its booking calendar, which is undocumented and may change, so it asks as little as possible:
@@ -43,7 +65,7 @@ Telegram delivers bot commands to a webhook, so the web app must be reachable at
 
 ## Install
 
-Requires Bun 1.4 or later and a Redis instance.
+Requires Bun 1.4 or later and a Redis instance. The health profile service also needs [mise](https://mise.jdx.dev), which installs Java 25 the first time it's used, and Docker, which its tests use for Postgres.
 
 ```sh
 mise use bun@latest     # or see bun.com for other installers
@@ -55,16 +77,17 @@ bun install
 
 Bun reads environment variables from `.env`.
 
-| Variable             | Purpose                                                   |
-| -------------------- | --------------------------------------------------------- |
-| `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather                                 |
-| `URL`                | Public HTTPS address of the app, used for the webhook     |
-| `REDIS_URL`          | Redis connection string, such as `redis://localhost:6379` |
-| `DOCTOLIB_API_URL`   | Doctolib base URL                                         |
-| `PORT`               | HTTP port, `3001` by default                              |
-| `LOG_LEVEL`          | `error`, `warn`, `info` or `debug`                        |
-| `PRETTY_LOGS`        | `true` for indented JSON logs                             |
-| `ENVIRONMENT`        | Name shown in the REPL prompt                             |
+| Variable                  | Purpose                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `TELEGRAM_BOT_TOKEN`      | Bot token from @BotFather                                                                               |
+| `URL`                     | Public HTTPS address of the app, used for the webhook                                                   |
+| `REDIS_URL`               | Redis connection string, such as `redis://localhost:6379`                                               |
+| `DOCTOLIB_API_URL`        | Doctolib base URL                                                                                       |
+| `PORT`                    | HTTP port, `3001` by default                                                                            |
+| `LOG_LEVEL`               | `error`, `warn`, `info` or `debug`                                                                      |
+| `PRETTY_LOGS`             | `true` for indented JSON logs                                                                           |
+| `ENVIRONMENT`             | Name shown in the REPL prompt                                                                           |
+| `HEALTH_PROFILE_PASSWORD` | Password for the health profile service, at least 32 characters. Create one with `openssl rand -hex 32` |
 
 Starting the web app points the bot's webhook at `URL`. Use a separate bot token and Redis for development.
 
@@ -102,17 +125,27 @@ The tunnel address must match `URL`. Check that the app is up with `curl localho
 | `bun run format`     | Format and apply safe fixes with Biome         |
 | `bun run test`       | Run the tests                                  |
 
-Bun runs the TypeScript directly, so there is no build step. TypeScript is only used for type checking. A pre-commit hook runs the type check and Biome on staged files.
+For the health profile service, run these from the repository's root folder:
+
+| Command                                                         | Purpose                                                             |
+| --------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `mise -C health-profile-service exec -- ./gradlew check`        | Lint and test                                                       |
+| `mise -C health-profile-service exec -- ./gradlew formatKotlin` | Format the Kotlin code                                              |
+| `mise -C health-profile-service exec -- ./gradlew bootRun`      | Run it, with Postgres and `HEALTH_PROFILE_PASSWORD` set up yourself |
+
+Bun runs the TypeScript directly, so there is no build step. TypeScript is only used for type checking. A pre-commit hook runs the type check and Biome on staged files, and lints and tests the health profile service when its files are staged.
 
 ## Start (with Docker)
 
-[compose.yaml](compose.yaml) runs the web app, the jobs worker, a Redis instance and the tunnel together. Settings come from `.env`, except `REDIS_URL`, which points at the Redis container.
+[compose.yaml](compose.yaml) runs the web app, the jobs worker, a Redis instance, the tunnel, and the health profile service with its Postgres. Settings come from `.env`, except `REDIS_URL`, which points at the Redis container.
 
 ```sh
 docker compose up --build
 ```
 
-- Active watches are kept in the `redis-data` volume between runs.
+- Active watches are kept in the `redis-data` volume, and health profiles in `health-profile-data`.
+- The health profile service is on `localhost:3002`, and other containers reach it at `http://health-profile-service:3002`. Without `HEALTH_PROFILE_PASSWORD` in `.env`, it stops after 3 tries and everything else still starts.
+- Its Postgres has no published port, so only these containers can reach it.
 - Redis is also published on `localhost:6379`, so `bun run start` and `bun run start:jobs` on the host can use it with `REDIS_URL=redis://localhost:6379`.
 - If the tunnel can't get the `rgcunha-termin-finder` subdomain, it gets a random one, and the bot stops receiving commands. Check the `tunnel` logs and update `URL` in `.env` if needed.
 
@@ -125,12 +158,13 @@ docker run --env-file .env -p 3001:3001 termin-finder
 
 ## Project structure
 
-| Path            | Contents                                      |
-| --------------- | --------------------------------------------- |
-| `src/index.ts`  | Web app entry point: startup and shutdown     |
-| `src/server.ts` | Express server: webhook and `GET /api/health` |
-| `src/services/` | Bot, appointment search, watches, logging     |
-| `src/clients/`  | Doctolib and Redis clients                    |
-| `src/config/`   | The preventive services and their practices   |
-| `src/jobs/`     | Jobs worker: appointment search, health check |
-| `bin/repl.ts`   | Interactive console                           |
+| Path                      | Contents                                           |
+| ------------------------- | -------------------------------------------------- |
+| `src/index.ts`            | Web app entry point: startup and shutdown          |
+| `src/server.ts`           | Express server: webhook and `GET /api/health`      |
+| `src/services/`           | Bot, appointment search, watches, logging          |
+| `src/clients/`            | Doctolib and Redis clients                         |
+| `src/config/`             | The preventive services and their practices        |
+| `src/jobs/`               | Jobs worker: appointment search, health check      |
+| `bin/repl.ts`             | Interactive console                                |
+| `health-profile-service/` | Health profile service, in Kotlin with Spring Boot |

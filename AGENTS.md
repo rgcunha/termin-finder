@@ -7,8 +7,11 @@ A Telegram bot that finds free appointments for preventive check-ups and COVID-1
 - Runtime, package manager and tests: Bun (`bun test`), TypeScript for type checking only, no build step
 - Web app: Express + Telegraf (webhook) · Jobs worker: Bull on Redis
 - Lint + format: Biome
+- Health profile service (`health-profile-service/`): Kotlin, Spring Boot, Postgres, its own Gradle build. Java comes from mise. Lint and format: kotlinter. Tests use Testcontainers, so they need Docker
 
 Commands live in `.harness.json` (`commands`) and are the single source of truth for local checks and CI. Run them from there; don't invent new ones. Run tests with `bun run test`, never bare `bun test`: only the script loads `.env.test`, which keeps tests away from Doctolib.
+
+The stop gate doesn't treat `.kt` files as code, so after changing the health profile service run `formatService`, then `checkService`, before you commit. The pre-commit hook runs `checkService` too.
 
 ## How we work here
 
@@ -55,7 +58,8 @@ Bugs and chores skip steps 1–2 but still go through a branch and PR. Never com
 
 ## Project conventions
 
-- **Read `docs/code-conventions.md` before writing code**: factory functions, short functions, no `else` or `switch`, and `let` or `push` only where they read better. Tests pass fakes to the factory; no module mocking.
+- **Read `docs/code-conventions.md` before writing code**: factory functions, short functions, no `else` or `switch`, and `let` or `push` only where they read better. Tests pass fakes to the factory; no module mocking. Kotlin has its own short section there.
+- The health profile service never writes user IDs or profile data to its logs, and its exception messages never contain them.
 - Tests sit in `__tests__/` next to the code and never reach Doctolib, Telegram or a real Redis (use `src/clients/__tests__/fake-redis.ts`).
 - Redis keys start with `termin-finder:`. `/stop` must delete everything stored about the user.
 - Schedules and dates shown to users are in Berlin time (`TIME_ZONE`); stored dates are UTC ISO strings.
