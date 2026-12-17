@@ -1,7 +1,9 @@
 package healthprofile.domain.model
 
+import com.fasterxml.jackson.annotation.JsonValue
+
 enum class AgeGroup(
-    val value: String,
+    @get:JsonValue val value: String,
 ) {
     AGE_18_34("18-34"),
     AGE_35_59("35-59"),

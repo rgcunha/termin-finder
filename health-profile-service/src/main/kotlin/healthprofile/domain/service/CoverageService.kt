@@ -23,6 +23,10 @@ class CoverageService(
         lastCheckups: Map<CheckupId, Period>,
     ): List<Coverage> = coverageRules.map { rule -> toCoverage(rule, ageGroup, lastCheckups[rule.checkupId]) }
 
+    /** This year, or this half-year, depending on how the check-up's rule counts. */
+    fun getCurrentPeriod(checkupId: CheckupId): Period =
+        currentPeriod(coverageRules.first { it.checkupId == checkupId })
+
     private fun toCoverage(
         rule: CoverageRule,
         ageGroup: AgeGroup,
