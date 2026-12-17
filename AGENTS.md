@@ -55,7 +55,7 @@ Bugs and chores skip steps 1–2 but still go through a branch and PR. Never com
 
 ## Project conventions
 
-- **Read `docs/code-conventions.md` before writing code**: factory functions, short functions, no `let`, `else` or `switch`. Tests pass fakes to the factory; no module mocking.
+- **Read `docs/code-conventions.md` before writing code**: factory functions, short functions, no `else` or `switch`, and `let` or `push` only where they read better. Tests pass fakes to the factory; no module mocking.
 - Tests sit in `__tests__/` next to the code and never reach Doctolib, Telegram or a real Redis (use `src/clients/__tests__/fake-redis.ts`).
 - Redis keys start with `termin-finder:`. `/stop` must delete everything stored about the user.
 - Schedules and dates shown to users are in Berlin time (`TIME_ZONE`); stored dates are UTC ISO strings.
