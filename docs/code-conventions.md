@@ -58,7 +58,7 @@ return pickSlots(searchResults);
 
 ## Naming and comments
 
-15. **Use plain verbs** (`getUsers`, `addUser`, `sendAppointments`), `is…` or `has…` for yes/no, and full words.
+15. **Use plain verbs** (`getUsers`, `addUser`, `sendAppointments`), `is…` or `has…` for yes/no, and full words. The noun says what comes back: `searchSlots` returns slots, so a function that returns slots isn't called `searchPractices`.
 16. **Let names explain what the code does.** Comment only on a _why_ that the code can't show, such as a limit set by Doctolib.
 
 ## Checks

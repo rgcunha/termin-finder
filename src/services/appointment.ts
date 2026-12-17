@@ -26,7 +26,7 @@ export type AppointmentServiceDeps = {
   now?: () => Date;
 };
 
-type PracticeSearch = {
+type SlotSearch = {
   practice: Practice;
   starts: string[];
   outcome: "searched" | "failed" | "paused";
@@ -124,7 +124,7 @@ function createAppointmentService({
     return searchSlotsAround(practice, nextSlot);
   }
 
-  async function searchPractice(practice: Practice): Promise<PracticeSearch> {
+  async function trySearchSlots(practice: Practice): Promise<SlotSearch> {
     try {
       const starts = await searchSlots(practice);
       return { practice, starts, outcome: "searched" };
@@ -136,11 +136,11 @@ function createAppointmentService({
   }
 
   // Unlike Promise.all, this asks one practice at a time, to go easy on Doctolib.
-  async function searchPractices(): Promise<PracticeSearch[]> {
-    return Array.fromAsync(practices, searchPractice);
+  async function searchSlotsInAllPractices(): Promise<SlotSearch[]> {
+    return Array.fromAsync(practices, (practice) => trySearchSlots(practice));
   }
 
-  function getAppointments(searches: PracticeSearch[]): Appointment[] {
+  function getAppointments(searches: SlotSearch[]): Appointment[] {
     const successful = searches.filter(({ starts }) => starts.length > 0);
     return successful.map(({ practice, starts }) => ({
       practiceName: practice.name,
@@ -150,7 +150,7 @@ function createAppointmentService({
   }
 
   // "No free slots" is only true when every practice could be searched.
-  function checkAllSearched(searches: PracticeSearch[]): void {
+  function checkAllSearched(searches: SlotSearch[]): void {
     const isPaused = searches.some(({ outcome }) => outcome === "paused");
     if (isPaused) throw new SearchPausedError();
     const failed = searches.filter(({ outcome }) => outcome === "failed");
@@ -160,7 +160,7 @@ function createAppointmentService({
 
   async function searchVaccinationAppointments(): Promise<Appointment[]> {
     if (practices.length === 0) throw new Error("No practices configured");
-    const searches = await searchPractices();
+    const searches = await searchSlotsInAllPractices();
     const appointments = getAppointments(searches);
     if (appointments.length === 0) checkAllSearched(searches);
     return appointments.toSorted(bySoonestStart).slice(0, MAX_PRACTICES);
