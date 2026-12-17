@@ -41,10 +41,10 @@ class PeriodTest {
 
     @Test
     fun `knows which period is later`() {
-        assertTrue(Period(2027).isAfter(Period(2026)))
-        assertFalse(Period(2026).isAfter(Period(2026)))
-        assertTrue(Period(2026, 2).isAfter(Period(2026, 1)))
-        assertFalse(Period(2026, 2).isAfter(Period(2027, 1)))
+        assertTrue(Period(2027) > Period(2026))
+        assertFalse(Period(2026) > Period(2026))
+        assertTrue(Period(2026, 2) > Period(2026, 1))
+        assertFalse(Period(2026, 2) > Period(2027, 1))
     }
 
     @ParameterizedTest

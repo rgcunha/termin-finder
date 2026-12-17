@@ -2,10 +2,9 @@ FROM eclipse-temurin:25-jdk AS build
 WORKDIR /app
 COPY gradlew build.gradle.kts settings.gradle.kts ./
 COPY gradle ./gradle
-# Downloads the libraries in a layer of their own, so a code change doesn't repeat it.
-RUN ./gradlew dependencies --configuration runtimeClasspath --no-daemon
 COPY src/main ./src/main
-RUN ./gradlew bootJar --no-daemon
+# Keeps Gradle and the libraries between builds, so a code change doesn't download them again.
+RUN --mount=type=cache,target=/root/.gradle ./gradlew bootJar --no-daemon
 
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app

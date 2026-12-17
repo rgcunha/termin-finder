@@ -13,5 +13,5 @@ data class HealthProfile(
 
 data class LastCheckup(
     val checkupId: CheckupId,
-    val period: String,
+    val period: Period,
 )

@@ -11,7 +11,7 @@ A Telegram bot that finds free appointments for preventive check-ups and COVID-1
 
 Commands live in `.harness.json` (`commands`) and are the single source of truth for local checks and CI. Run them from there; don't invent new ones. Run tests with `bun run test`, never bare `bun test`: only the script loads `.env.test`, which keeps tests away from Doctolib.
 
-The stop gate doesn't treat `.kt` files as code, so after changing the health profile service run `formatService`, then `checkService`, before you commit. The pre-commit hook runs `checkService` too.
+The stop gate doesn't treat `.kt` files as code, so after changing the health profile service run `formatService`, then `checkService`, before you commit. The pre-commit hook only lints the service, because its tests need Docker.
 
 ## How we work here
 

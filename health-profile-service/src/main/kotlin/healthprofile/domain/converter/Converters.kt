@@ -23,7 +23,7 @@ fun Coverage.toDTO() =
     CoverageDTO(
         checkupId = checkupId,
         coveredNow = coveredNow,
-        coveredFrom = coveredFrom?.toString(),
+        coveredFrom = coveredFrom,
         coveredFromAge = coveredFromAge,
         sourceUrl = sourceUrl,
         sourceCheckedOn = sourceCheckedOn,

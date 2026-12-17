@@ -133,7 +133,7 @@ For the health profile service, run these from the repository's root folder:
 | `mise -C health-profile-service exec -- ./gradlew formatKotlin` | Format the Kotlin code                                              |
 | `mise -C health-profile-service exec -- ./gradlew bootRun`      | Run it, with Postgres and `HEALTH_PROFILE_PASSWORD` set up yourself |
 
-Bun runs the TypeScript directly, so there is no build step. TypeScript is only used for type checking. A pre-commit hook runs the type check and Biome on staged files, and lints and tests the health profile service when its files are staged.
+Bun runs the TypeScript directly, so there is no build step. TypeScript is only used for type checking. A pre-commit hook runs the type check and Biome on staged files, and lints the health profile service when its files are staged.
 
 ## Start (with Docker)
 

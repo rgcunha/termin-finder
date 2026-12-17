@@ -28,19 +28,15 @@ class ProfileService(
 
     fun getCoverages(userId: String): List<Coverage> {
         val profile = getProfile(userId)
-        val lastCheckups = profile.lastCheckups.associate { it.checkupId to toPeriod(it.period) }
+        val lastCheckups = profile.lastCheckups.associate { it.checkupId to it.period }
         return coverageService.getCoverages(profile.ageGroup, lastCheckups)
     }
 
     private fun checkPeriod(
         checkupId: CheckupId,
-        text: String,
+        period: Period,
     ) {
-        val period = toPeriod(text)
         val currentPeriod = coverageService.getCurrentPeriod(checkupId)
-        val isSameUnit = (period.half == null) == (currentPeriod.half == null)
-        if (!isSameUnit || period.isAfter(currentPeriod)) throw InvalidPeriod()
+        if (period.unit != currentPeriod.unit || period > currentPeriod) throw InvalidPeriod()
     }
-
-    private fun toPeriod(text: String): Period = Period.parse(text) ?: throw InvalidPeriod()
 }

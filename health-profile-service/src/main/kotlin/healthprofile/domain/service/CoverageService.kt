@@ -54,7 +54,7 @@ class CoverageService(
     ): Coverage {
         if (last == null) return coverage(rule, coveredNow = true)
         val next = last + frequency.periods
-        if (next.isAfter(currentPeriod(rule))) return coverage(rule, coveredFrom = next)
+        if (next > currentPeriod(rule)) return coverage(rule, coveredFrom = next)
         return coverage(rule, coveredNow = true)
     }
 

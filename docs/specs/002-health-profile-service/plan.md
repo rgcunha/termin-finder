@@ -167,12 +167,12 @@ create table last_checkup (
 
 Two new commands in `.harness.json`:
 
-| Command         | Runs                                                                     | Where                                   |
-| --------------- | ------------------------------------------------------------------------ | --------------------------------------- |
-| `checkService`  | `mise -C health-profile-service exec -- ./gradlew check`: lint and tests | Pre-commit hook, done check and CI      |
-| `formatService` | `mise -C health-profile-service exec -- ./gradlew formatKotlin`          | By hand or by an agent, before a commit |
+| Command         | Runs                                                                     | Where                                      |
+| --------------- | ------------------------------------------------------------------------ | ------------------------------------------ |
+| `checkService`  | `mise -C health-profile-service exec -- ./gradlew check`: lint and tests | Done check, CI, and agents before a commit |
+| `formatService` | `mise -C health-profile-service exec -- ./gradlew formatKotlin`          | By hand or by an agent, before a commit    |
 
-- **Pre-commit:** the hook runs `checkService` only when files in `health-profile-service/` are staged. This covers a gap: the harness's stop gate doesn't recognise `.kt` files as code. The stop gate itself stays `lint` and `test`.
+- **Pre-commit:** the hook runs kotlinter's `lintKotlin` only when files in `health-profile-service/` are staged. The tests need Docker and take most of a minute, so they run in the done check and CI. The harness's stop gate doesn't recognise `.kt` files as code, so `AGENTS.md` tells agents to run `checkService` before each commit. The stop gate itself stays `lint` and `test`.
 - **CI:** the existing `Lint and test` job gains a step that installs mise, and `doneGates` becomes `["lint", "typecheck", "test", "checkService"]`. The job keeps its name, which branch protection needs. GitHub's Ubuntu runners have Docker.
 - Intents, plans, commit rules and protected paths work for Kotlin as they are. Biome and `tsc` stay for TypeScript only.
 
@@ -200,7 +200,7 @@ Two new commands in `.harness.json`:
 - **Wrong coverage:** users would rely on it. T2 tests every age group and both sides of each boundary, including New Year in Berlin while it's still December in UTC.
 - **Turning 35 soon after a general check-up:** someone who went at 34 sees "covered from age 35", although the two-year wait still applies then. The coverage is right once they change their age group, and the service can't know their birthday. Accepted.
 - **Health data in logs:** T4 captures the log output during invalid and failing requests and searches it for the ID and the profile.
-- **Rules change:** G-BA's review runs until the end of 2027. Each rule's date shows when it was last checked; nothing reminds anyone to check. Stored dates are read again on every request, so a rule that changed from years to half-years would need a migration of the stored dates.
+- **Rules change:** G-BA's review runs until the end of 2027. Each rule's date shows when it was last checked; nothing reminds anyone to check. A rule that changed from years to half-years would need a migration of the stored dates.
 - **Slower CI:** downloading Java and the Gradle dependencies adds a few minutes to each run. The job's limit goes from 10 to 15 minutes.
 
 ## Changed files
@@ -234,7 +234,7 @@ Tests are in `health-profile-service/src/test/kotlin/`. Tests that start the app
 ## Decisions
 
 - The controller has one dependency, `ProfileService`. It checks the dates against the rules and asks `CoverageService` for the coverage, so the controller only converts between JSON and entities.
-- Data classes store a period as text, such as `2026-H2`, the same as in the API.
+- `Period` is read once, from JSON or the database, and the rest of the code works with it as a value. Two small converters store it as text, such as `2026-H2`, the same as in the API.
 - The service treats "never" and "I don't remember" alike: no date, so covered now. Whether the bot tells users about that difference is for P03.
 - Tests and code are committed together, as in P01.
 - The database stores the names of the Kotlin constants, such as `AGE_35_59`, so renaming one needs a migration. The API uses `35-59`.
