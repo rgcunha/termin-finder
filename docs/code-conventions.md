@@ -43,7 +43,7 @@ export default createUserService;
 
 10. **Avoid `let`; prefer `const`.** Needing `let` often means a function is missing. Use it in the exceptional case where it makes the code easier to read.
 11. **Avoid changing arrays and objects in place**, for example with `push` or `sort`. Prefer building new ones with `map`, `filter`, `reduce`, `toSorted`, spread and destructuring. As with `let`, a local `push` is fine when it reads better, and so is state that a factory keeps in its closure.
-12. **Use `map`, `filter`, `some` and `find`** instead of loops and counters. The exception is `for…of` with `await`, when work must run one at a time, such as messaging each user.
+12. **Use `map`, `filter`, `some` and `find`** instead of loops and counters. When async work must run one at a time, use `Array.fromAsync` to collect results, or `for…of` with `await` when there are none.
 13. **Use `async`/`await`**, not `.then()`, and `Promise.all` for independent work. Always await or return a promise.
 14. **Name intermediate values** instead of nesting calls.
 

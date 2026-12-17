@@ -135,13 +135,9 @@ function createAppointmentService({
     }
   }
 
-  // Asks one practice at a time, to go easy on Doctolib, and stops once searches are paused.
-  async function searchPractices([practice, ...rest]: Practice[]): Promise<PracticeSearch[]> {
-    if (!practice) return [];
-    const search = await searchPractice(practice);
-    if (search.outcome === "paused") return [search];
-    const otherSearches = await searchPractices(rest);
-    return [search, ...otherSearches];
+  // Unlike Promise.all, this asks one practice at a time, to go easy on Doctolib.
+  async function searchPractices(): Promise<PracticeSearch[]> {
+    return Array.fromAsync(practices, searchPractice);
   }
 
   function getAppointments(searches: PracticeSearch[]): Appointment[] {
@@ -164,7 +160,7 @@ function createAppointmentService({
 
   async function searchVaccinationAppointments(): Promise<Appointment[]> {
     if (practices.length === 0) throw new Error("No practices configured");
-    const searches = await searchPractices(practices);
+    const searches = await searchPractices();
     const appointments = getAppointments(searches);
     if (appointments.length === 0) checkAllSearched(searches);
     return appointments.toSorted(bySoonestStart).slice(0, MAX_PRACTICES);
