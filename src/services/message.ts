@@ -22,13 +22,15 @@ export function formatHours(hours: number[]): string {
   return new Intl.ListFormat("en-GB").format(hours.map((hour) => `${hour}:00`));
 }
 
-function formatSlot(slot: string): string {
+function formatSlot(slot: string, isNew: boolean): string {
   const date = new Date(slot);
-  return `• ${formatDate(date)}, ${timeFormat.format(date)}`;
+  const text = `• ${formatDate(date)}, ${timeFormat.format(date)}`;
+  return isNew ? `${text} 🆕` : text;
 }
 
-function formatAppointment({ practiceName, slots, url }: Appointment): string {
-  return [practiceName, ...slots.map(formatSlot), url].join("\n");
+function formatAppointment({ practiceName, slots, newSlots = [], url }: Appointment): string {
+  const slotLines = slots.map((slot) => formatSlot(slot, newSlots.includes(slot)));
+  return [practiceName, ...slotLines, url].join("\n");
 }
 
 export function formatAppointments(

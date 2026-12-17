@@ -11,7 +11,7 @@ A Telegram bot (@TerminFinderBot) that finds free appointments for preventive se
 | `/watch`  | Asks for a service, checks it 3 times a day for 3 days and sends new free slots      |
 | `/stop`   | Ends all checks and deletes the user's data                                          |
 
-A user can watch several services at once. Each watch runs for 3 days, because the bot can't know whether a user has booked. It only sends a message when there are slots the user has not seen yet, and each message has a button to stop that watch. After 3 days the bot asks whether to keep checking for 3 more.
+A user can watch several services at once. Each watch runs for 3 days, because the bot can't know whether a user has booked. It only sends a message when there are slots the user has not seen yet. The message lists everything that is free and marks the new slots, and each message has a button to stop that watch. After 3 days the bot asks whether to keep checking for 3 more.
 
 A service without practices replies with a link to Doctolib instead.
 

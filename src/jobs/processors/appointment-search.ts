@@ -34,18 +34,17 @@ function createAppointmentSearchProcessor({
     return `${url} ${slot}`;
   }
 
-  function toSlotKeys(appointment: Appointment): string[] {
-    return appointment.slots.map((slot) => toSlotKey(appointment, slot));
+  function toNewSlotKeys(appointment: Appointment): string[] {
+    return (appointment.newSlots ?? []).map((slot) => toSlotKey(appointment, slot));
   }
 
-  function toNewAppointments(watch: Watch, appointments: Appointment[]): Appointment[] {
-    const newAppointments = appointments.map((appointment) => ({
+  function markNewSlots(watch: Watch, appointments: Appointment[]): Appointment[] {
+    return appointments.map((appointment) => ({
       ...appointment,
-      slots: appointment.slots.filter(
+      newSlots: appointment.slots.filter(
         (slot) => !watch.sentSlots.includes(toSlotKey(appointment, slot))
       ),
     }));
-    return newAppointments.filter(({ slots }) => slots.length > 0);
   }
 
   async function searchAppointments(serviceId: ServiceId): Promise<Appointment[]> {
@@ -70,10 +69,14 @@ function createAppointmentSearchProcessor({
   }
 
   async function sendNewSlots(watch: Watch, appointments: Appointment[]): Promise<void> {
-    const newAppointments = toNewAppointments(watch, appointments);
-    if (newAppointments.length === 0) return;
-    await sendSlots(watch.chatId, watch.serviceId, newAppointments);
-    await watchService.rememberSlots(watch, newAppointments.flatMap(toSlotKeys));
+    const markedAppointments = markNewSlots(watch, appointments);
+    const newSlotKeys = markedAppointments.flatMap(toNewSlotKeys);
+    if (newSlotKeys.length === 0) return;
+    // In the first message every slot is new, so marks would say nothing.
+    const isFirstMessage = watch.sentSlots.length === 0;
+    const appointmentsToSend = isFirstMessage ? appointments : markedAppointments;
+    await sendSlots(watch.chatId, watch.serviceId, appointmentsToSend);
+    await watchService.rememberSlots(watch, newSlotKeys);
   }
 
   // Asks first, so that a watch is only deleted once its user has been told.

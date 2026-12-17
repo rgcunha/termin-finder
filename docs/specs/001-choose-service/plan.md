@@ -16,7 +16,7 @@
 - AC-5: THE bot SHALL allow each user one search a minute, counted across all services.
 - AC-6: WHEN a search fails or searches are paused THE bot SHALL say so and link to that service on Doctolib.
 - AC-7: WHEN a user sends `/watch` THE bot SHALL show one button per service. WHEN they choose one THE bot SHALL watch it for 3 days. A user can watch several services, and choosing a watched one again restarts only that watch.
-- AC-8: WHEN the scheduled job runs THE worker SHALL search each service with an active watch once, one after the other, and no other service. It SHALL send each user only new slots, naming the service.
+- AC-8: WHEN the scheduled job runs THE worker SHALL search each service with an active watch once, one after the other, and no other service. It SHALL message a user only when there are slots they haven't seen, naming the service, listing every free slot and marking the new ones.
 - AC-9: WHEN a watch ends THE bot SHALL ask whether to keep looking for that service. "Yes" restarts that watch, and neither answer affects the user's other watches.
 - AC-10: WHEN a user presses "I'm done" THE bot SHALL end the watch for that service only.
 - AC-11: WHEN a user sends `/stop` THE bot SHALL end all their watches and delete them, including one saved before this change.
@@ -36,7 +36,7 @@ Telegram messages only, so there are no HTML mockups. `[ ]` is a button.
 | Cooldown          | You can search once a minute. Please try again in a moment.                                                               |
 | Paused or failed  | As today, with the link for the chosen service                                                                            |
 | Watch started     | 👀 Skin cancer screening: I'll check every day at 9:00, 13:00 and 18:00 until Sun 20 Dec …                                |
-| Watch found slots | As "Slots found", with `[✅ I'm done, stop checking]`                                                                     |
+| Watch found slots | As "Slots found", with 🆕 after each new slot (not in the first message) and `[✅ I'm done, stop checking]`               |
 | Watch over        | ⌛ Skin cancer screening: your 3 days are over. Should I keep checking for 3 more? `[Yes, 3 more days]` `[No, stop]`      |
 | Done, or "No"     | Skin cancer screening: I've stopped checking.                                                                             |
 | Old button        | This button no longer works. Send /termin or /watch.                                                                      |
@@ -174,7 +174,7 @@ sequenceDiagram
 - "Keep checking?" has its own action, `again`, so that its buttons disappear once pressed, as today. A later tap can't end or reset the restarted watch.
 - P01 can be merged before all practice IDs are collected, because AC-4 covers the gap. At least one real practice for a new service should be tried before the demo.
 
-- A watch message lists only the slots that are new. Before P01 it repeated the whole list whenever one slot was new.
+- A watch message lists every free slot and marks the new ones: whoever wants to book needs to know what is free now. The first version of AC-8 asked for new slots only; the owner changed it.
 
 ## Cut
 

@@ -25,4 +25,16 @@ describe("formatAppointments", () => {
       ].join("\n\n")
     );
   });
+
+  it("marks new slots", () => {
+    const oldSlot = "2026-12-17T08:00:00.000+01:00";
+    const newSlot = "2026-12-18T09:30:00.000+01:00";
+    const appointment = { practiceName: "Praxis 1", url: "https://example.test/1" };
+
+    const text = formatAppointments(preventiveServices.skin, [
+      { ...appointment, slots: [oldSlot, newSlot], newSlots: [newSlot] },
+    ]);
+
+    expect(text).toContain("• Thu 17 Dec, 08:00\n• Fri 18 Dec, 09:30 🆕\n");
+  });
 });

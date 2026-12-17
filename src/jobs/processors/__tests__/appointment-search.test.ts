@@ -131,17 +131,28 @@ describe("appointment search processor", () => {
     expect(sendSlots).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves out slots and practices that were already sent", async () => {
+  it("sends the full list and marks the new slots, except in the first message", async () => {
     const otherAppointment = { ...appointment, url: "https://example.test/2" };
     const newSlot = "2026-12-21T08:00:00.000+01:00";
+    const longerAppointment = { ...appointment, slots: [...appointment.slots, newSlot] };
     let appointments = [appointment, otherAppointment];
     const { runAt, sendSlots } = await setup({ search: async () => appointments });
 
     await runAt("2026-12-17T08:00:00.000Z");
-    appointments = [{ ...appointment, slots: [...appointment.slots, newSlot] }, otherAppointment];
+    appointments = [longerAppointment, otherAppointment];
     await runAt("2026-12-17T12:00:00.000Z");
 
-    expect(sendSlots.mock.calls[1]).toEqual(["1", "skin", [{ ...appointment, slots: [newSlot] }]]);
+    expect(sendSlots.mock.calls).toEqual([
+      ["1", "skin", [appointment, otherAppointment]],
+      [
+        "1",
+        "skin",
+        [
+          { ...longerAppointment, newSlots: [newSlot] },
+          { ...otherAppointment, newSlots: [] },
+        ],
+      ],
+    ]);
   });
 
   it("stays quiet when slots only disappear and come back", async () => {

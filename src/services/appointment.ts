@@ -11,6 +11,8 @@ import {
 export type Appointment = {
   practiceName: string;
   slots: string[];
+  // The slots to mark as new in a watch message.
+  newSlots?: string[];
   url: string;
 };
 
