@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createFakeRedis } from "../../clients/__tests__/fake-redis";
-import { SEARCH_URL } from "../../config/practices";
+import { preventiveServices } from "../../config/preventive-services";
 import type { Appointment } from "../appointment";
 import createCommands from "../commands";
 import { SearchPausedError } from "../slot";
@@ -14,18 +14,18 @@ const appointment: Appointment = {
 };
 
 function setup(search: () => Promise<Appointment[]> = async () => []) {
-  const searchVaccinationAppointments = mock(search);
+  const searchAppointments = mock(search);
   const redis = createFakeRedis();
   const watchService = createWatchService({
     redisClient: redis.client,
     now: () => new Date("2026-12-16T09:00:00.000Z"),
   });
   const commands = createCommands({
-    appointmentService: { searchVaccinationAppointments },
+    appointmentService: { searchAppointments, hasPractices: () => true },
     watchService,
     redisClient: redis.client,
   });
-  return { commands, searchVaccinationAppointments, watchService, redis };
+  return { commands, searchAppointments, watchService, redis };
 }
 
 describe("/start", () => {
@@ -57,16 +57,16 @@ describe("/termin", () => {
   });
 
   it("allows one search per minute for each user", async () => {
-    const { commands, searchVaccinationAppointments, redis } = setup();
+    const { commands, searchAppointments, redis } = setup();
 
     await commands.termin(chatId);
     const reply = await commands.termin(chatId);
     expect(reply).toContain("once a minute");
-    expect(searchVaccinationAppointments).toHaveBeenCalledTimes(1);
+    expect(searchAppointments).toHaveBeenCalledTimes(1);
     expect([...redis.ttls.values()]).toEqual([60]);
 
     await commands.termin("2");
-    expect(searchVaccinationAppointments).toHaveBeenCalledTimes(2);
+    expect(searchAppointments).toHaveBeenCalledTimes(2);
   });
 
   it("links to Doctolib while searches are paused", async () => {
@@ -77,7 +77,7 @@ describe("/termin", () => {
     const reply = await commands.termin(chatId);
 
     expect(reply).toContain("paused");
-    expect(reply).toContain(SEARCH_URL);
+    expect(reply).toContain(preventiveServices.covid.searchUrl);
   });
 
   it("links to Doctolib when the search fails", async () => {
@@ -88,20 +88,20 @@ describe("/termin", () => {
     const reply = await commands.termin(chatId);
 
     expect(reply).toContain("didn't work");
-    expect(reply).toContain(SEARCH_URL);
+    expect(reply).toContain(preventiveServices.covid.searchUrl);
   });
 });
 
 describe("/watch", () => {
   it("starts a watch and names its end date, without searching", async () => {
-    const { commands, watchService, searchVaccinationAppointments } = setup();
+    const { commands, watchService, searchAppointments } = setup();
 
     const reply = await commands.watch(chatId);
 
     expect(reply).toContain("until Sat 19 Dec");
     expect(reply).toContain("9:00, 13:00 and 18:00");
     expect(await watchService.getWatches()).toHaveLength(1);
-    expect(searchVaccinationAppointments).not.toHaveBeenCalled();
+    expect(searchAppointments).not.toHaveBeenCalled();
   });
 });
 

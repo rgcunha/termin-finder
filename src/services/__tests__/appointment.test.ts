@@ -6,13 +6,15 @@ import {
   DoctolibBlockedError,
 } from "../../clients/doctolib";
 import type { Practice } from "../../config/practices";
+import type { ServiceId } from "../../config/preventive-services";
 import createAppointmentService from "../appointment";
 import createSlotService, { SearchPausedError } from "../slot";
 
 const now = new Date("2026-12-16T09:00:00.000Z");
 
-function practice(id: number): Practice {
+function practice(id: number, serviceId: ServiceId = "skin"): Practice {
   return {
+    serviceId,
     name: `Praxis ${id}`,
     practiceId: id,
     agendaIds: [id * 10],
@@ -48,11 +50,11 @@ function setup(replies: Record<number, AvailabilitySearchResults | Error>) {
   return { service, searchAvailabilities, redis };
 }
 
-describe("searchVaccinationAppointments", () => {
+describe("searchAppointments", () => {
   it("searches each practice from now on", async () => {
     const { service, searchAvailabilities } = setup({ 1: results([]), 2: results([]) });
 
-    await service.searchVaccinationAppointments();
+    await service.searchAppointments("skin");
 
     expect(searchAvailabilities).toHaveBeenCalledTimes(2);
     expect(searchAvailabilities).toHaveBeenCalledWith({
@@ -65,10 +67,28 @@ describe("searchVaccinationAppointments", () => {
     });
   });
 
+  it("searches only the practices of the chosen service", async () => {
+    const searchSlots = mock(async (_practice: Practice) => ["2026-12-17T08:00:00.000+01:00"]);
+    const practices = [practice(1, "skin"), practice(2, "dentist"), practice(3, "skin")];
+    const service = createAppointmentService({ slotService: { searchSlots }, practices });
+
+    const appointments = await service.searchAppointments("dentist");
+
+    expect(appointments.map(({ practiceName }) => practiceName)).toEqual(["Praxis 2"]);
+    expect(searchSlots).toHaveBeenCalledTimes(1);
+  });
+
+  it("knows which services have practices", () => {
+    const service = createAppointmentService({ practices: [practice(1, "skin")] });
+
+    expect(service.hasPractices("skin")).toBe(true);
+    expect(service.hasPractices("dentist")).toBe(false);
+  });
+
   it("skips days without slots", async () => {
     const { service } = setup({ 1: results([[], ["2026-12-17T08:00:00.000+01:00"]]) });
 
-    expect(await service.searchVaccinationAppointments()).toEqual([
+    expect(await service.searchAppointments("skin")).toEqual([
       {
         practiceName: "Praxis 1",
         slots: ["2026-12-17T08:00:00.000+01:00"],
@@ -84,7 +104,7 @@ describe("searchVaccinationAppointments", () => {
       3: results([]),
     });
 
-    const appointments = await service.searchVaccinationAppointments();
+    const appointments = await service.searchAppointments("skin");
 
     expect(appointments.map(({ practiceName }) => practiceName)).toEqual(["Praxis 2", "Praxis 1"]);
   });
@@ -110,7 +130,7 @@ describe("searchVaccinationAppointments", () => {
     const toSlot = (short: string) => `2026-12-${short}:00:00.000+01:00`;
     const { service } = setup({ 1: results(days.map((day) => day.map(toSlot))) });
 
-    const [appointment] = await service.searchVaccinationAppointments();
+    const [appointment] = await service.searchAppointments("skin");
 
     expect(appointment.slots).toEqual(expected.map(toSlot));
   });
@@ -124,7 +144,7 @@ describe("searchVaccinationAppointments", () => {
       4: searchResults,
     });
 
-    expect(await service.searchVaccinationAppointments()).toHaveLength(3);
+    expect(await service.searchAppointments("skin")).toHaveLength(3);
   });
 
   it("searches again from the next free slot when the first days are full", async () => {
@@ -135,7 +155,7 @@ describe("searchVaccinationAppointments", () => {
       results([[], []], "2027-01-05T08:45:00.000+01:00")
     );
 
-    const [appointment] = await service.searchVaccinationAppointments();
+    const [appointment] = await service.searchAppointments("skin");
 
     expect(searchAvailabilities.mock.calls.map(([params]) => params.startDateTime)).toEqual([
       "2026-12-16T09:00:00.000Z",
@@ -152,7 +172,7 @@ describe("searchVaccinationAppointments", () => {
       1: results([[], []], "2027-01-05T08:45:00.000+01:00"),
     });
 
-    const [appointment] = await service.searchVaccinationAppointments();
+    const [appointment] = await service.searchAppointments("skin");
 
     expect(searchAvailabilities).toHaveBeenCalledTimes(2);
     expect(appointment.slots).toEqual(["2027-01-05T08:45:00.000+01:00"]);
@@ -166,7 +186,7 @@ describe("searchVaccinationAppointments", () => {
         results([[], []], "2027-01-05T08:45:00.000+01:00")
       );
 
-      const [appointment] = await service.searchVaccinationAppointments();
+      const [appointment] = await service.searchAppointments("skin");
 
       expect(appointment.slots).toEqual(["2027-01-05T08:45:00.000+01:00"]);
     }
@@ -178,13 +198,13 @@ describe("searchVaccinationAppointments", () => {
       2: results([["2026-12-17T08:00:00.000+01:00"]]),
     });
 
-    expect(await service.searchVaccinationAppointments()).toHaveLength(1);
+    expect(await service.searchAppointments("skin")).toHaveLength(1);
   });
 
   it("fails when nothing was found and a practice failed, rather than reporting no slots", async () => {
     const { service } = setup({ 1: new Error("timeout"), 2: results([]) });
 
-    await expect(service.searchVaccinationAppointments()).rejects.toThrow("1 of 2 practices");
+    await expect(service.searchAppointments("skin")).rejects.toThrow("1 of 2 practices");
   });
 
   it("stops a running search when another one was refused", async () => {
@@ -194,20 +214,20 @@ describe("searchVaccinationAppointments", () => {
       return results([]);
     });
 
-    await expect(service.searchVaccinationAppointments()).rejects.toBeInstanceOf(SearchPausedError);
+    await expect(service.searchAppointments("skin")).rejects.toBeInstanceOf(SearchPausedError);
     expect(searchAvailabilities).toHaveBeenCalledTimes(1);
   });
 
   it("fails when every practice fails, rather than reporting no slots", async () => {
     const { service } = setup({ 1: new Error("timeout"), 2: new Error("timeout") });
 
-    await expect(service.searchVaccinationAppointments()).rejects.toThrow("2 of 2 practices");
+    await expect(service.searchAppointments("skin")).rejects.toThrow("2 of 2 practices");
   });
 
   it("fails when no practices are configured", async () => {
     const { service } = setup({});
 
-    await expect(service.searchVaccinationAppointments()).rejects.toThrow("No practices");
+    await expect(service.searchAppointments("skin")).rejects.toThrow("No practices");
   });
 
   it("stops asking for 24 hours once Doctolib refuses a request", async () => {
@@ -216,8 +236,8 @@ describe("searchVaccinationAppointments", () => {
       2: results([["2026-12-17T08:00:00.000+01:00"]]),
     });
 
-    await expect(service.searchVaccinationAppointments()).rejects.toBeInstanceOf(SearchPausedError);
-    await expect(service.searchVaccinationAppointments()).rejects.toBeInstanceOf(SearchPausedError);
+    await expect(service.searchAppointments("skin")).rejects.toBeInstanceOf(SearchPausedError);
+    await expect(service.searchAppointments("skin")).rejects.toBeInstanceOf(SearchPausedError);
 
     expect(searchAvailabilities).toHaveBeenCalledTimes(1);
     expect([...redis.ttls.values()]).toEqual([24 * 60 * 60]);
@@ -229,7 +249,7 @@ describe("searchVaccinationAppointments", () => {
       2: new DoctolibBlockedError(403),
     });
 
-    expect(await service.searchVaccinationAppointments()).toHaveLength(1);
-    await expect(service.searchVaccinationAppointments()).rejects.toBeInstanceOf(SearchPausedError);
+    expect(await service.searchAppointments("skin")).toHaveLength(1);
+    await expect(service.searchAppointments("skin")).rejects.toBeInstanceOf(SearchPausedError);
   });
 });

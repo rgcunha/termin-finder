@@ -28,11 +28,11 @@ async function setup({
   const watchService = createWatchService({ redisClient: createFakeRedis().client, now });
   for (const id of chatIds) await watchService.startWatch(id);
 
-  const searchVaccinationAppointments = mock(search);
+  const searchAppointments = mock(search);
   const sendSlots = mock(async (_chatId: string, _appointments: Appointment[]) => {});
   const askToWatchAgain = mock(async (_chatId: string) => {});
   const processor = createAppointmentSearchProcessor({
-    appointmentService: { searchVaccinationAppointments },
+    appointmentService: { searchAppointments },
     watchService,
     sendSlots,
     askToWatchAgain,
@@ -44,27 +44,27 @@ async function setup({
     await processor.execute(job);
   }
 
-  return { runAt, watchService, searchVaccinationAppointments, sendSlots, askToWatchAgain };
+  return { runAt, watchService, searchAppointments, sendSlots, askToWatchAgain };
 }
 
 describe("appointment search processor", () => {
   it("doesn't search when nobody is watching", async () => {
-    const { runAt, searchVaccinationAppointments } = await setup({ chatIds: [] });
+    const { runAt, searchAppointments } = await setup({ chatIds: [] });
 
     await runAt("2026-12-17T07:00:00.000Z");
 
-    expect(searchVaccinationAppointments).not.toHaveBeenCalled();
+    expect(searchAppointments).not.toHaveBeenCalled();
   });
 
   it("searches once for all watchers, messages each and keeps watching", async () => {
-    const { runAt, watchService, searchVaccinationAppointments, sendSlots } = await setup({
+    const { runAt, watchService, searchAppointments, sendSlots } = await setup({
       search: async () => [appointment],
       chatIds: ["1", "2"],
     });
 
     await runAt("2026-12-17T08:00:00.000Z");
 
-    expect(searchVaccinationAppointments).toHaveBeenCalledTimes(1);
+    expect(searchAppointments).toHaveBeenCalledTimes(1);
     expect(sendSlots.mock.calls.map(([chatId]) => chatId)).toEqual(["1", "2"]);
     expect(sendSlots.mock.calls[0][1]).toEqual([appointment]);
     expect(await watchService.getWatches()).toHaveLength(2);
@@ -147,10 +147,9 @@ describe("appointment search processor", () => {
   ])(
     "searches 9 times for a watch started %s, then asks to watch again",
     async (_when, startedAt) => {
-      const { runAt, watchService, searchVaccinationAppointments, sendSlots, askToWatchAgain } =
-        await setup({
-          startedAt,
-        });
+      const { runAt, watchService, searchAppointments, sendSlots, askToWatchAgain } = await setup({
+        startedAt,
+      });
 
       for (let day = 16; day <= 22; day++) {
         // 9:00, 13:00 and 18:00 in Berlin.
@@ -160,7 +159,7 @@ describe("appointment search processor", () => {
         }
       }
 
-      expect(searchVaccinationAppointments).toHaveBeenCalledTimes(9);
+      expect(searchAppointments).toHaveBeenCalledTimes(9);
       expect(sendSlots).not.toHaveBeenCalled();
       expect(askToWatchAgain.mock.calls).toEqual([["1"]]);
       expect(await watchService.getWatches()).toEqual([]);
@@ -168,11 +167,11 @@ describe("appointment search processor", () => {
   );
 
   it("ends a finished watch without searching", async () => {
-    const { runAt, searchVaccinationAppointments, askToWatchAgain } = await setup({});
+    const { runAt, searchAppointments, askToWatchAgain } = await setup({});
 
     await runAt("2026-12-19T12:00:00.000Z");
 
-    expect(searchVaccinationAppointments).not.toHaveBeenCalled();
+    expect(searchAppointments).not.toHaveBeenCalled();
     expect(askToWatchAgain).toHaveBeenCalledTimes(1);
   });
 

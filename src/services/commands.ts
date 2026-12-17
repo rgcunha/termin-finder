@@ -1,5 +1,5 @@
 import { client as defaultRedisClient, type IClient as IRedisClient } from "../clients/redis";
-import { SEARCH_URL } from "../config/practices";
+import { preventiveServices } from "../config/preventive-services";
 import {
   type AppointmentService,
   appointmentService as defaultAppointmentService,
@@ -53,17 +53,17 @@ function createCommands({
   }
 
   async function getSearchReply(): Promise<string> {
-    const appointments = await appointmentService.searchVaccinationAppointments();
+    const appointments = await appointmentService.searchAppointments("covid");
     if (appointments.length > 0) return formatAppointments(appointments);
     return `No free slots right now. Send /watch and I'll keep checking for ${WATCH_DAYS} days.`;
   }
 
   function explainFailure(err: unknown): string {
     if (err instanceof SearchPausedError) {
-      return `Searches are paused for now. You can look on Doctolib yourself: ${SEARCH_URL}`;
+      return `Searches are paused for now. You can look on Doctolib yourself: ${preventiveServices.covid.searchUrl}`;
     }
     logger.error("Search failed", { error: errorMessage(err) });
-    return `The search didn't work. Please try again later, or look on Doctolib: ${SEARCH_URL}`;
+    return `The search didn't work. Please try again later, or look on Doctolib: ${preventiveServices.covid.searchUrl}`;
   }
 
   async function termin(chatId: string): Promise<string> {

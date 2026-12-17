@@ -4,7 +4,7 @@ import { errorMessage, logger } from "../../services/logger";
 import type { Watch, WatchService } from "../../services/watch";
 
 export type AppointmentSearchDeps = {
-  appointmentService: AppointmentService;
+  appointmentService: Pick<AppointmentService, "searchAppointments">;
   watchService: Pick<WatchService, "getWatches" | "endWatch" | "rememberSlots">;
   sendSlots: (chatId: string, appointments: Appointment[]) => Promise<void>;
   askToWatchAgain: (chatId: string) => Promise<void>;
@@ -32,7 +32,7 @@ function createAppointmentSearchProcessor({
 
   async function searchAppointments(): Promise<Appointment[]> {
     try {
-      return await appointmentService.searchVaccinationAppointments();
+      return await appointmentService.searchAppointments("covid");
     } catch (err) {
       logger.error("Scheduled search failed", { error: errorMessage(err) });
       return [];

@@ -161,7 +161,7 @@ sequenceDiagram
 ## Tasks
 
 - [x] **T1 – Testable bot**: turn `bot.ts` into `createBot`, without changing behaviour, and test commands, buttons and ignored group chats against a fake Telegram server · covers: — · test: `bot.test.ts`
-- [ ] **T2 – Search by service**: service config, `serviceId` on practices, `searchAppointments(serviceId)`. Callers pass COVID-19, so users see no change · covers: AC-2 · test: `appointment.test.ts`
+- [x] **T2 – Search by service**: service config, `serviceId` on practices, `searchAppointments(serviceId)`. Callers pass COVID-19, so users see no change · covers: AC-2 · test: `appointment.test.ts`
 - [ ] **T3 – Choose a service in `/termin`**: replies with buttons, the service's name and link in messages, and an answer to unknown buttons. The existing watch buttons keep working · covers: AC-1, AC-2, AC-4, AC-5, AC-6, AC-12 · test: `commands.test.ts`, `message.test.ts`, `bot.test.ts`
 - [ ] **T4 – Watches per service**: new key, and the job searches each watched service once. `/watch` still passes COVID-19, and `/stop` calls `stopWatches` · covers: AC-8, AC-11 · test: `watch.test.ts`, `appointment-search.test.ts`, `commands.test.ts`
 - [ ] **T5 – Choose a service in `/watch`**: service buttons, "Keep looking", "Keep checking?" and "I'm done" for one service. Retires the old `watch`, `stop` and `done` buttons · covers: AC-3, AC-4, AC-7, AC-9, AC-10, AC-12 · test: `commands.test.ts`, `bot.test.ts`
