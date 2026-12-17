@@ -1,4 +1,5 @@
-# Runs the web app and jobs worker with a local Redis and a public tunnel for Telegram's webhook.
+# Runs the web app and jobs worker with a local Redis and a public tunnel for Telegram's webhook,
+# and the health profile service with its database.
 # Start: docker compose up --build
 services:
   app:
@@ -63,5 +64,45 @@ services:
       - app
     restart: unless-stopped
 
+  # Stores health profiles. It stops after 3 tries when HEALTH_PROFILE_PASSWORD is missing from .env.
+  health-profile-service:
+    build: ./health-profile-service
+    image: health-profile-service
+    environment:
+      HEALTH_PROFILE_PASSWORD: ${HEALTH_PROFILE_PASSWORD:-}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://health-profile-db:5432/health_profile
+      SPRING_DATASOURCE_USERNAME: health_profile
+      SPRING_DATASOURCE_PASSWORD: health_profile
+    ports:
+      - "127.0.0.1:3002:3002"
+    depends_on:
+      health-profile-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3002/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: on-failure:3
+
+  # No published port: only containers in this setup can reach it, so the password isn't a secret.
+  health-profile-db:
+    image: postgres:18
+    # Keeps failed statements and their data out of the logs.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    environment:
+      POSTGRES_DB: health_profile
+      POSTGRES_USER: health_profile
+      POSTGRES_PASSWORD: health_profile
+    volumes:
+      - health-profile-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "health_profile"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
 volumes:
   redis-data:
+  health-profile-data:

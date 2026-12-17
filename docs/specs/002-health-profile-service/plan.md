@@ -225,7 +225,7 @@ Tests are in `health-profile-service/src/test/kotlin/`. Tests that start the app
 - [x] **T2 – Coverage rules**: age groups, periods, rules and `CoverageService`, with tests that don't start Spring · covers: AC-5, AC-6, AC-7, AC-8, AC-9 · test: `CoverageServiceTest`, `PeriodTest`
 - [x] **T3 – Password**: `WebSecurityConfig` and the check at startup, before any route exists. Tests use an obviously fake password, so the secret scan ignores it · covers: AC-11 · test: `SecurityIntTest` (401 without the password, 404 with it on an unknown path, no start with a short one)
 - [x] **T4 – Profiles and coverage**: the four routes, validation, repository and log settings · covers: AC-1, AC-2, AC-3, AC-4, AC-10, AC-12 · test: `ProfilesControllerIntTest`, `LogPrivacyIntTest` (unreadable body, invalid period, failing database)
-- [ ] **T5 – Docker Compose**: Dockerfile, the two containers and the password in `.env.example` · covers: AC-12, AC-13 · test: by hand, with a throwaway password, in a separate Compose project (`-p health-profile-test`) with only these two containers, so the bot doesn't start and no real volume is touched: `PUT`, restart, `GET`, `DELETE`, then a duplicate insert with `psql`. No ID may appear in either log. Remove that project's volume afterwards
+- [x] **T5 – Docker Compose**: Dockerfile, the two containers and the password in `.env.example` · covers: AC-12, AC-13 · test: by hand, with a throwaway password, in a separate Compose project (`-p health-profile-test`) with only these two containers, so the bot doesn't start and no real volume is touched: `PUT`, restart, `GET`, `DELETE`, then a duplicate insert with `psql`. No ID may appear in either log. Remove that project's volume afterwards
 - [ ] **T6 – Docs**: README (configuration, Compose, structure, commands), `AGENTS.md` (stack, commands), a short Kotlin section in `docs/code-conventions.md`; plan status → Done · covers: — · test: —
 
 ## Decisions
@@ -235,6 +235,7 @@ Tests are in `health-profile-service/src/test/kotlin/`. Tests that start the app
 - Tests and code are committed together, as in P01.
 - The database stores the names of the Kotlin constants, such as `AGE_35_59`, so renaming one needs a migration. The API uses `35-59`.
 - Only `PUT` checks the length of the user ID. The other routes answer as they do for any user without a profile.
+- The service's own folder has a `.dockerignore`, and the root one leaves the folder out of the bot's image.
 - kotlinter is at 6.0.0, although it's only days old: 5.7 fails with Kotlin 2.4.
 - T1 leaves out the Security and Validation libraries. T3 and T4 add them along with the code that needs them.
 - The PR opens as a draft after T1 instead of after the done check, to prove the toolchain in CI early. It stays a draft until the done check passes.
