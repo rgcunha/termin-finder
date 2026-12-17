@@ -1,7 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createFakeHealthProfile } from "../../clients/__tests__/fake-health-profile";
 import type { Coverage, Profile } from "../../clients/health-profile";
-import createCheckups from "../checkups";
+import type { Answers } from "../checkup-questions";
+import createCheckups, { type Checkups } from "../checkups";
 
 const chatId = "424242";
 const profile: Profile = { ageGroup: "35-59", lastCheckups: { skin: "2025" } };
@@ -46,6 +47,13 @@ function setup({
     now: () => new Date(now),
   });
   return { checkups, healthProfile, logger };
+}
+
+// Answers that a test knows to be valid.
+function toAnswers(checkups: Checkups, answersText: string): Answers {
+  const answers = checkups.parseAnswers(answersText);
+  if (!answers) throw new Error(`Invalid answers in the test: ${answersText}`);
+  return answers;
 }
 
 describe("/checkups", () => {
@@ -131,7 +139,7 @@ describe("consent and questions", () => {
   it("asks the next question and stores nothing before the last answer", async () => {
     const { checkups, healthProfile } = setup();
 
-    const { text } = await checkups.answer(chatId, "35-59.2025.-");
+    const { text } = await checkups.answer(chatId, toAnswers(checkups, "35-59.2025.-"));
 
     expect(text).toContain("dentist");
     expect(healthProfile.profiles.size).toBe(0);
@@ -140,7 +148,7 @@ describe("consent and questions", () => {
   it("stores the answers after the last one and shows the overview", async () => {
     const { checkups, healthProfile } = setup();
 
-    const { text } = await checkups.answer(chatId, "35-59.2025.-.2026-H2");
+    const { text } = await checkups.answer(chatId, toAnswers(checkups, "35-59.2025.-.2026-H2"));
 
     expect(healthProfile.profiles.get(chatId)).toEqual({
       ageGroup: "35-59",
@@ -153,7 +161,7 @@ describe("consent and questions", () => {
     const { checkups, healthProfile } = setup();
     healthProfile.state.isDown = true;
 
-    const { text } = await checkups.answer(chatId, "35-59.2025.-.2026-H2");
+    const { text } = await checkups.answer(chatId, toAnswers(checkups, "35-59.2025.-.2026-H2"));
 
     expect(text).toContain("I can't reach your check-up answers");
   });
@@ -161,8 +169,8 @@ describe("consent and questions", () => {
   it("recognises only answers the bot could have sent", () => {
     const { checkups } = setup();
 
-    expect(checkups.isAnswers("35-59.2025")).toBe(true);
-    expect(checkups.isAnswers("35-59.2030")).toBe(false);
+    expect(checkups.parseAnswers("35-59.2025")).toEqual({ ageGroup: "35-59", periods: ["2025"] });
+    expect(checkups.parseAnswers("35-59.2030")).toBeNull();
   });
 });
 
@@ -209,7 +217,7 @@ describe("overview buttons", () => {
     healthProfile.profiles.set(chatId, profile);
 
     const { text } = await checkups.changeAnswers(chatId);
-    await checkups.answer(chatId, "18-34.-.-");
+    await checkups.answer(chatId, toAnswers(checkups, "18-34.-.-"));
 
     expect(text).toBe("How old are you?");
     expect(healthProfile.profiles.get(chatId)).toEqual(profile);

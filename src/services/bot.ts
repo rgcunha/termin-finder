@@ -139,10 +139,10 @@ function createBotService({
   // Answer buttons are named "ans:<answers so far>".
   function onAnswerButton(): void {
     bot.action(/^ans:(.+)$/, async (ctx, next) => {
-      const answersText = ctx.match[1];
-      if (!checkups.isAnswers(answersText)) return next();
+      const answers = checkups.parseAnswers(ctx.match[1]);
+      if (!answers) return next();
       await ctx.answerCbQuery();
-      await editReply(ctx, await checkups.answer(getChatId(ctx), answersText));
+      await editReply(ctx, await checkups.answer(getChatId(ctx), answers));
     });
   }
 

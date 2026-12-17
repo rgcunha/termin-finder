@@ -5,6 +5,7 @@ import express from "express";
 import type { Update } from "telegraf/types";
 import type { CheckupId, ServiceId } from "../../config/preventive-services";
 import createBotService from "../bot";
+import type { Answers } from "../checkup-questions";
 import type { Reply } from "../commands";
 import { createFakeTelegram } from "./fake-telegram";
 
@@ -56,9 +57,11 @@ function setup() {
     showCheckups: mock(async (_chatId: string): Promise<Reply> => ({ text: "checkups reply" })),
     decline: mock(async (): Promise<Reply> => ({ text: "declined" })),
     askQuestions: mock(async (): Promise<Reply> => ({ text: "How old are you?" })),
-    isAnswers: mock((answersText: string) => answersText !== "forged"),
+    parseAnswers: mock((answersText: string): Answers | null =>
+      answersText === "forged" ? null : { ageGroup: "35-59", periods: [] }
+    ),
     answer: mock(
-      async (_chatId: string, _answersText: string): Promise<Reply> => ({ text: "next question" })
+      async (_chatId: string, _answers: Answers): Promise<Reply> => ({ text: "next question" })
     ),
     changeAnswers: mock(async (_chatId: string): Promise<Reply> => ({ text: "How old are you?" })),
     markDone: mock(
@@ -222,7 +225,8 @@ describe("check-up buttons", () => {
 
     await service.handleUpdate(press("ans:35-59.2025"));
 
-    expect(checkups.answer).toHaveBeenCalledWith("7", "35-59.2025");
+    expect(checkups.parseAnswers).toHaveBeenCalledWith("35-59.2025");
+    expect(checkups.answer).toHaveBeenCalledWith("7", { ageGroup: "35-59", periods: [] });
   });
 
   it("records a check-up in a new message, so the old overview stays", async () => {

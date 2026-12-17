@@ -99,14 +99,14 @@ export type Checkups = {
   decline(): Promise<Reply>;
   askQuestions(): Promise<Reply>; // after "I agree"
   changeAnswers(chatId: string): Promise<Reply>; // questions, or consent when there's no profile
-  isAnswers(answers: string): boolean; // checked by the bot before it answers the press
-  answer(chatId: string, answers: string): Promise<Reply>; // next question, or save and overview
+  parseAnswers(answersText: string): Answers | null; // the bot parses once, before it answers the press
+  answer(chatId: string, answers: Answers): Promise<Reply>; // next question, or save and overview
   markDone(chatId: string, checkupId: CheckupId): Promise<Reply>; // "I've been"
-  delAnswers(chatId: string): Promise<void>; // used by /stop; throws HealthProfileError
+  delAnswers(chatId: string): Promise<boolean>; // used by /stop; false when the answers are still stored
 };
 ```
 
-The overview needs the age group, which the coverage response doesn't carry, so `showCheckups` and the save after the last answer call `getProfile` and `getCoverages` together with `Promise.all`; a 404 from either means no profile. Every function except `delAnswers` catches `HealthProfileError`, logs `"Health profile service failed"` with the error's message, and returns the "Service down" reply. Pure helpers go in `src/services/checkup-questions.ts`: parsing and checking the answers string, the next question with its buttons, the year and half-year options for `now` in Berlin. The overview text goes in `src/services/message.ts` as `formatCoverages(ageGroup, coverages)`. `commands.ts` passes `/stop` on to `delAnswers` and only words the reply.
+The overview needs the age group, which the coverage response doesn't carry, so `showCheckups` calls `getProfile` and `getCoverages` together with `Promise.all`; a 404 from either means no profile. After saving, the overview uses the profile just sent and asks only for the coverage. Every function catches `HealthProfileError` and logs `"Health profile service failed"` with the error's message; the reply functions then return the "Service down" reply, and `delAnswers` returns false. Which check-up counts in half-years is known only in `checkup-questions.ts`. Pure helpers go in `src/services/checkup-questions.ts`: parsing and checking the answers string, the next question with its buttons, the year and half-year options for `now` in Berlin. The overview text goes in `src/services/message.ts` as `formatCoverages(ageGroup, coverages)`. `commands.ts` ends the watches and calls `delAnswers` at the same time, and only words the reply.
 
 ### Buttons
 
@@ -145,8 +145,8 @@ sequenceDiagram
   Note over Bot,Checkups: the answers so far travel in the button data, nothing is stored
   User->>Bot: last answer, ans:35-59.2025.-.2026-H2
   Bot->>Checkups: answer(chatId, answers)
-  Checkups->>Client: updateProfile, then the overview as above
-  Client->>Service: PUT /profiles/{id}, then both GETs
+  Checkups->>Client: updateProfile, then getCoverages
+  Client->>Service: PUT /profiles/{id}, then GET /profiles/{id}/coverage
   Checkups-->>Bot: overview, edits the question
 ```
 

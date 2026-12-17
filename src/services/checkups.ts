@@ -3,13 +3,14 @@ import {
   client as defaultHealthProfileClient,
   HealthProfileError,
   type IClient as IHealthProfileClient,
+  type Profile,
 } from "../clients/health-profile";
 import { type CheckupId, isCheckupId, preventiveServices } from "../config/preventive-services";
 import {
-  parseAnswers,
+  type Answers,
+  parseAnswers as parseAnswersAt,
   toAgeQuestion,
-  toCurrentHalfYear,
-  toCurrentYear,
+  toCurrentPeriod,
   toNextQuestion,
   toProfile,
 } from "./checkup-questions";
@@ -21,11 +22,12 @@ export type Checkups = {
   showCheckups(chatId: string): Promise<Reply>;
   decline(): Promise<Reply>;
   askQuestions(): Promise<Reply>;
-  isAnswers(answersText: string): boolean;
-  answer(chatId: string, answersText: string): Promise<Reply>;
+  // Button data comes from outside: null when the bot can't have sent it.
+  parseAnswers(answersText: string): Answers | null;
+  answer(chatId: string, answers: Answers): Promise<Reply>;
   changeAnswers(chatId: string): Promise<Reply>;
   markDone(chatId: string, checkupId: CheckupId): Promise<Reply>;
-  delAnswers(chatId: string): Promise<void>;
+  delAnswers(chatId: string): Promise<boolean>;
 };
 
 export type CheckupsDeps = {
@@ -73,25 +75,41 @@ function createCheckups({
     ];
   }
 
+  function toOverviewReply({ ageGroup }: Profile, coverages: Coverage[]): Reply {
+    // The service may know check-ups that this version of the bot doesn't.
+    const knownCoverages = coverages.filter(({ checkupId }) => isCheckupId(checkupId));
+    const text = formatCoverages(ageGroup, knownCoverages);
+    return { text, buttons: toOverviewButtons(knownCoverages) };
+  }
+
   async function toOverview(chatId: string): Promise<Reply> {
     const [profile, coverages] = await Promise.all([
       healthProfileClient.getProfile(chatId),
       healthProfileClient.getCoverages(chatId),
     ]);
     if (!profile || !coverages) return toConsent();
-    // The service may know check-ups that this version of the bot doesn't.
-    const knownCoverages = coverages.filter(({ checkupId }) => isCheckupId(checkupId));
-    const text = formatCoverages(profile.ageGroup, knownCoverages);
-    return { text, buttons: toOverviewButtons(knownCoverages) };
+    return toOverviewReply(profile, coverages);
+  }
+
+  // Shows the overview of the profile just stored, without reading it back.
+  async function saveProfile(chatId: string, profile: Profile): Promise<Reply> {
+    await healthProfileClient.updateProfile(chatId, profile);
+    const coverages = await healthProfileClient.getCoverages(chatId);
+    if (!coverages) return toConsent();
+    return toOverviewReply(profile, coverages);
   }
 
   // The error's message names neither the user nor the answers, so it's safe to log.
+  function logFailure(err: unknown): void {
+    if (!(err instanceof HealthProfileError)) throw err;
+    logger.error("Health profile service failed", { error: err.message });
+  }
+
   async function withService(getReply: () => Promise<Reply>): Promise<Reply> {
     try {
       return await getReply();
     } catch (err) {
-      if (!(err instanceof HealthProfileError)) throw err;
-      logger.error("Health profile service failed", { error: err.message });
+      logFailure(err);
       return SERVICE_DOWN;
     }
   }
@@ -108,22 +126,15 @@ function createCheckups({
     return toAgeQuestion();
   }
 
-  function isAnswers(answersText: string): boolean {
-    return parseAnswers(answersText, now()) !== null;
+  function parseAnswers(answersText: string): Answers | null {
+    return parseAnswersAt(answersText, now());
   }
 
   // Stores the answers only once the last question is answered.
-  async function saveAnswers(chatId: string, answersText: string): Promise<Reply> {
-    const answers = parseAnswers(answersText, now());
-    if (!answers) return toAgeQuestion();
+  async function answer(chatId: string, answers: Answers): Promise<Reply> {
     const question = toNextQuestion(answers, now());
     if (question) return question;
-    await healthProfileClient.updateProfile(chatId, toProfile(answers));
-    return toOverview(chatId);
-  }
-
-  async function answer(chatId: string, answersText: string): Promise<Reply> {
-    return withService(() => saveAnswers(chatId, answersText));
+    return withService(() => saveProfile(chatId, toProfile(answers)));
   }
 
   // After /stop, an old overview's buttons must not store anything without consent.
@@ -137,33 +148,34 @@ function createCheckups({
     return withService(() => askAgain(chatId));
   }
 
-  function toCurrentPeriod(checkupId: CheckupId): string {
-    if (checkupId === "dentist") return toCurrentHalfYear(now());
-    return String(toCurrentYear(now()));
-  }
-
   async function saveCheckup(chatId: string, checkupId: CheckupId): Promise<Reply> {
     const profile = await healthProfileClient.getProfile(chatId);
     if (!profile) return toConsent();
-    const lastCheckups = { ...profile.lastCheckups, [checkupId]: toCurrentPeriod(checkupId) };
-    await healthProfileClient.updateProfile(chatId, { ...profile, lastCheckups });
-    return toOverview(chatId);
+    const period = toCurrentPeriod(checkupId, now());
+    const lastCheckups = { ...profile.lastCheckups, [checkupId]: period };
+    return saveProfile(chatId, { ...profile, lastCheckups });
   }
 
   async function markDone(chatId: string, checkupId: CheckupId): Promise<Reply> {
     return withService(() => saveCheckup(chatId, checkupId));
   }
 
-  // Throws HealthProfileError, so that /stop can say the answers are still stored.
-  async function delAnswers(chatId: string): Promise<void> {
-    await healthProfileClient.delProfile(chatId);
+  // Returns false when the answers are still stored, so that /stop can say so.
+  async function delAnswers(chatId: string): Promise<boolean> {
+    try {
+      await healthProfileClient.delProfile(chatId);
+      return true;
+    } catch (err) {
+      logFailure(err);
+      return false;
+    }
   }
 
   return {
     showCheckups,
     decline,
     askQuestions,
-    isAnswers,
+    parseAnswers,
     answer,
     changeAnswers,
     markDone,

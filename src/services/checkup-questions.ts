@@ -34,7 +34,7 @@ export function toCurrentHalfYear(now: Date): Period {
 }
 
 function isAgeGroup(value: string): value is AgeGroup {
-  return ageGroups.includes(value as AgeGroup);
+  return (ageGroups as readonly string[]).includes(value);
 }
 
 function isYear(value: string, now: Date): boolean {
@@ -55,9 +55,19 @@ function isHalfYear(value: string, now: Date): boolean {
   return value === toCurrentHalfYear(now) || value === toPreviousHalfYear(now);
 }
 
+// The only check-up counted in half-years; the others count in calendar years.
+function isHalfYearly(checkupId: CheckupId): boolean {
+  return checkupId === "dentist";
+}
+
+export function toCurrentPeriod(checkupId: CheckupId, now: Date): Period {
+  if (isHalfYearly(checkupId)) return toCurrentHalfYear(now);
+  return String(toCurrentYear(now));
+}
+
 function isPeriod(value: string, checkupId: CheckupId, now: Date): boolean {
   if (value === NO_DATE) return true;
-  if (checkupId === "dentist") return isHalfYear(value, now);
+  if (isHalfYearly(checkupId)) return isHalfYear(value, now);
   return isYear(value, now);
 }
 
@@ -114,7 +124,7 @@ export function toNextQuestion(answers: Answers, now: Date): Reply | null {
   const checkupId = checkupIds[answers.periods.length];
   if (!checkupId) return null;
   const answersText = toAnswersText(answers);
-  if (checkupId === "dentist") return toHalfYearQuestion(answersText, now);
+  if (isHalfYearly(checkupId)) return toHalfYearQuestion(answersText, now);
   return toYearQuestion(answersText, checkupId, now);
 }
 
