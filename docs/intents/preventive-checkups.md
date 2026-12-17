@@ -4,7 +4,7 @@
 - **Owner:** Ruben Cunha
 - **Timebox:** half a day
 - **Profile:** lean
-- **Changes:** P01, P02, P03, P04
+- **Changes:** P01 (docs/specs/001-choose-service), P02, P03, P04
 - **Size:** Epic: ROADMAP.md phase 1.1 Check-ups
 
 ## Problem
