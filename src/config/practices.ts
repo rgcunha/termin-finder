@@ -13,6 +13,15 @@ export type Practice = {
 // from the "availabilities" request in the browser's network tab.
 export const practices: Practice[] = [
   {
+    serviceId: "skin",
+    name: "Milana Zarkovic-Savic",
+    practiceId: 812011,
+    agendaIds: [2707385],
+    visitMotiveId: 15878387,
+    bookingUrl:
+      "https://www.doctolib.de/allgemeinmedizin/berlin/milana-zarkovic-savic?pid=practice-812011",
+  },
+  {
     serviceId: "covid",
     name: "Manuela Guggenberger",
     practiceId: 604941,
