@@ -112,8 +112,13 @@ describe("searchVaccinationAppointments", () => {
   });
 
   it("returns at most 3 practices", async () => {
-    const day = results([["2026-12-17T08:00:00.000+01:00"]]);
-    const { service } = setup({ 1: day, 2: day, 3: day, 4: day });
+    const searchResults = results([["2026-12-17T08:00:00.000+01:00"]]);
+    const { service } = setup({
+      1: searchResults,
+      2: searchResults,
+      3: searchResults,
+      4: searchResults,
+    });
 
     expect(await service.searchVaccinationAppointments()).toHaveLength(3);
   });

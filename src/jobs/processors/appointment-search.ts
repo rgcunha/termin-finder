@@ -30,7 +30,7 @@ function createAppointmentSearchProcessor({
     return appointments.flatMap(({ url, slots }) => slots.map((slot) => `${url} ${slot}`));
   }
 
-  async function search(): Promise<Appointment[]> {
+  async function searchAppointments(): Promise<Appointment[]> {
     try {
       return await appointmentService.searchVaccinationAppointments();
     } catch (err) {
@@ -39,10 +39,10 @@ function createAppointmentSearchProcessor({
     }
   }
 
-  async function searchForWatchers(startedAt: Date): Promise<Appointment[]> {
+  async function searchAppointmentsForWatchers(startedAt: Date): Promise<Appointment[]> {
     const watches = await watchService.getWatches();
     const hasWatchers = watches.some((watch) => isActive(watch, startedAt));
-    return hasWatchers ? search() : [];
+    return hasWatchers ? searchAppointments() : [];
   }
 
   async function sendNewSlots(watch: Watch, appointments: Appointment[]): Promise<void> {
@@ -75,7 +75,7 @@ function createAppointmentSearchProcessor({
 
   async function execute(job: Queue.Job): Promise<void> {
     const startedAt = now();
-    const appointments = await searchForWatchers(startedAt);
+    const appointments = await searchAppointmentsForWatchers(startedAt);
     // Read again, because users may have stopped or restarted their watch during the search.
     const watches = await watchService.getWatches();
     for (const watch of watches) {

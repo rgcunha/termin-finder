@@ -69,8 +69,8 @@ function createAppointmentService({
   function pickSlots(searchResults: AvailabilitySearchResults): string[] {
     const days = getFreeDays(searchResults);
     const [firstDay = [], nextDay = []] = days;
-    const preferred = [...firstDay.slice(0, 1), ...firstDay.slice(-1), ...nextDay.slice(0, 1)];
-    const uniqueSlots = [...new Set([...preferred, ...days.flat()])];
+    const preferredSlots = [...firstDay.slice(0, 1), ...firstDay.slice(-1), ...nextDay.slice(0, 1)];
+    const uniqueSlots = [...new Set([...preferredSlots, ...days.flat()])];
     return uniqueSlots.slice(0, SLOTS_PER_PRACTICE).toSorted(byTime);
   }
 
@@ -140,9 +140,9 @@ function createAppointmentService({
     return Array.fromAsync(practices, (practice) => trySearchSlots(practice));
   }
 
-  function getAppointments(searches: SlotSearch[]): Appointment[] {
-    const successful = searches.filter(({ slots }) => slots.length > 0);
-    return successful.map(({ practice, slots }) => ({
+  function getAppointments(slotSearches: SlotSearch[]): Appointment[] {
+    const nonEmptySlotSearches = slotSearches.filter(({ slots }) => slots.length > 0);
+    return nonEmptySlotSearches.map(({ practice, slots }) => ({
       practiceName: practice.name,
       slots,
       url: practice.bookingUrl,
@@ -150,19 +150,21 @@ function createAppointmentService({
   }
 
   // "No free slots" is only true when every practice could be searched.
-  function checkAllSearched(searches: SlotSearch[]): void {
-    const isPaused = searches.some(({ outcome }) => outcome === "paused");
+  function checkAllSearched(slotSearches: SlotSearch[]): void {
+    const isPaused = slotSearches.some(({ outcome }) => outcome === "paused");
     if (isPaused) throw new SearchPausedError();
-    const failed = searches.filter(({ outcome }) => outcome === "failed");
-    if (failed.length === 0) return;
-    throw new Error(`Search failed for ${failed.length} of ${practices.length} practices`);
+    const failedSlotSearches = slotSearches.filter(({ outcome }) => outcome === "failed");
+    if (failedSlotSearches.length === 0) return;
+    throw new Error(
+      `Search failed for ${failedSlotSearches.length} of ${practices.length} practices`
+    );
   }
 
   async function searchVaccinationAppointments(): Promise<Appointment[]> {
     if (practices.length === 0) throw new Error("No practices configured");
-    const searches = await searchSlotsInAllPractices();
-    const appointments = getAppointments(searches);
-    if (appointments.length === 0) checkAllSearched(searches);
+    const slotSearches = await searchSlotsInAllPractices();
+    const appointments = getAppointments(slotSearches);
+    if (appointments.length === 0) checkAllSearched(slotSearches);
     return appointments.toSorted(bySoonestSlot).slice(0, MAX_PRACTICES);
   }
 
