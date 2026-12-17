@@ -13,17 +13,12 @@
   "architectureModel": null,
   "approvalGates": [
     {
-      "match": "bun (run )?(start|prod)\\b",
+      "match": "^\\s*(\\w+=\\S*\\s+)*bun\\s.*(\\b(start|prod|repl)\\b|src/(jobs/)?index\\.ts)",
       "require": "ask",
       "reason": "It can repoint the live Telegram webhook, message users or query Doctolib."
     },
     {
-      "match": "bun (run )?(--watch )?(\\./)?src/(jobs/)?index\\.ts",
-      "require": "ask",
-      "reason": "It can repoint the live Telegram webhook, message users or query Doctolib."
-    },
-    {
-      "match": "docker[ -]compose\\b.*\\b(up|start|restart|run)\\b",
+      "match": "^\\s*(\\w+=\\S*\\s+)*docker\\b.*(compose\\b.*\\b(up|start|restart|run)\\b|\\brun\\b.*termin-finder)",
       "require": "ask",
       "reason": "It can repoint the live Telegram webhook, message users or query Doctolib."
     }
