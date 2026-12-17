@@ -71,7 +71,7 @@ function createAppointmentService({
     const [firstDay = [], nextDay = []] = days;
     const preferred = [...firstDay.slice(0, 1), ...firstDay.slice(-1), ...nextDay.slice(0, 1)];
     const uniqueSlots = [...new Set([...preferred, ...days.flat()])];
-    return uniqueSlots.slice(0, SLOTS_PER_PRACTICE).sort(byTime);
+    return uniqueSlots.slice(0, SLOTS_PER_PRACTICE).toSorted(byTime);
   }
 
   function toSearchParams(practice: Practice, start: Date): AvailabilitySearchParams {
@@ -135,15 +135,13 @@ function createAppointmentService({
     }
   }
 
-  // Asks one practice at a time, to go easy on Doctolib.
-  async function searchPractices(): Promise<PracticeSearch[]> {
-    const searches: PracticeSearch[] = [];
-    for (const practice of practices) {
-      const search = await searchPractice(practice);
-      searches.push(search);
-      if (search.outcome === "paused") break;
-    }
-    return searches;
+  // Asks one practice at a time, to go easy on Doctolib, and stops once searches are paused.
+  async function searchPractices([practice, ...rest]: Practice[]): Promise<PracticeSearch[]> {
+    if (!practice) return [];
+    const search = await searchPractice(practice);
+    if (search.outcome === "paused") return [search];
+    const otherSearches = await searchPractices(rest);
+    return [search, ...otherSearches];
   }
 
   function getAppointments(searches: PracticeSearch[]): Appointment[] {
@@ -166,10 +164,10 @@ function createAppointmentService({
 
   async function searchVaccinationAppointments(): Promise<Appointment[]> {
     if (practices.length === 0) throw new Error("No practices configured");
-    const searches = await searchPractices();
+    const searches = await searchPractices(practices);
     const appointments = getAppointments(searches);
     if (appointments.length === 0) checkAllSearched(searches);
-    return appointments.sort(bySoonestStart).slice(0, MAX_PRACTICES);
+    return appointments.toSorted(bySoonestStart).slice(0, MAX_PRACTICES);
   }
 
   return {

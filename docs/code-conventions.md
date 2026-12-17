@@ -42,9 +42,10 @@ export default createUserService;
 ## Data flow
 
 10. **Use `const`, not `let`.** Needing `let` usually means a function is missing.
-11. **Use `map`, `filter`, `some` and `find`** instead of loops and counters. The exception is `for…of` with `await`, when work must run one at a time, such as Doctolib requests.
-12. **Use `async`/`await`**, not `.then()`, and `Promise.all` for independent work. Always await or return a promise.
-13. **Name intermediate values** instead of nesting calls.
+11. **Don't change arrays and objects in place.** Build new ones with `map`, `filter`, `reduce`, spread and destructuring, and use `toSorted` instead of `sort`. The exception is state that a factory keeps in its closure, such as the worker's list of open queues.
+12. **Use `map`, `filter`, `some` and `find`** instead of loops and counters. The exception is `for…of` with `await`, when work must run one at a time, such as messaging each user.
+13. **Use `async`/`await`**, not `.then()`, and `Promise.all` for independent work. Always await or return a promise.
+14. **Name intermediate values** instead of nesting calls.
 
 ```ts
 // Avoid
@@ -57,8 +58,8 @@ return pickSlots(searchResults);
 
 ## Naming and comments
 
-14. **Use plain verbs** (`getUsers`, `addUser`, `sendAppointments`), `is…` or `has…` for yes/no, and full words.
-15. **Let names explain what the code does.** Comment only on a _why_ that the code can't show, such as a limit set by Doctolib.
+15. **Use plain verbs** (`getUsers`, `addUser`, `sendAppointments`), `is…` or `has…` for yes/no, and full words.
+16. **Let names explain what the code does.** Comment only on a _why_ that the code can't show, such as a limit set by Doctolib.
 
 ## Checks
 
