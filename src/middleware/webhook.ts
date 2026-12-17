@@ -1,8 +1,8 @@
 import type { Handler } from "express";
-import { bot, secretPath } from "../services/bot";
+import { botService } from "../services/bot";
 
 export function telegramWebHook(): Handler {
-  return bot.webhookCallback(`/api/hooks/${secretPath}`);
+  return botService.handleWebhook();
 }
 
 export default { telegramWebHook };

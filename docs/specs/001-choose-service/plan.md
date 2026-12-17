@@ -160,7 +160,7 @@ sequenceDiagram
 
 ## Tasks
 
-- [ ] **T1 – Testable bot**: turn `bot.ts` into `createBot`, without changing behaviour, and test commands, buttons and ignored group chats against a fake Telegram server · covers: — · test: `bot.test.ts`
+- [x] **T1 – Testable bot**: turn `bot.ts` into `createBot`, without changing behaviour, and test commands, buttons and ignored group chats against a fake Telegram server · covers: — · test: `bot.test.ts`
 - [ ] **T2 – Search by service**: service config, `serviceId` on practices, `searchAppointments(serviceId)`. Callers pass COVID-19, so users see no change · covers: AC-2 · test: `appointment.test.ts`
 - [ ] **T3 – Choose a service in `/termin`**: replies with buttons, the service's name and link in messages, and an answer to unknown buttons. The existing watch buttons keep working · covers: AC-1, AC-2, AC-4, AC-5, AC-6, AC-12 · test: `commands.test.ts`, `message.test.ts`, `bot.test.ts`
 - [ ] **T4 – Watches per service**: new key, and the job searches each watched service once. `/watch` still passes COVID-19, and `/stop` calls `stopWatches` · covers: AC-8, AC-11 · test: `watch.test.ts`, `appointment-search.test.ts`, `commands.test.ts`
@@ -169,6 +169,7 @@ sequenceDiagram
 
 ## Decisions
 
+- Tests are written first but committed together with their code: the commit hook type-checks everything, so a test for a function that doesn't exist yet can't be committed alone.
 - Choosing a service sends a new message and leaves the list in place, so that users can pick another one.
 - "Keep checking?" has its own action, `again`, so that its buttons disappear once pressed, as today. A later tap can't end or reset the restarted watch.
 - P01 can be merged before all practice IDs are collected, because AC-4 covers the gap. At least one real practice for a new service should be tried before the demo.
