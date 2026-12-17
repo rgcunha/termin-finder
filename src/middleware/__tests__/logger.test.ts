@@ -50,4 +50,10 @@ describe("request and error loggers", () => {
 
     expect(log).toContain("POST /api/health?full=1 200");
   });
+
+  it("never runs code from the address", async () => {
+    const log = await getLog("/api/health?{{6*7}}", [requestLogger(), succeed]);
+
+    expect(log).toContain("POST /api/health?{{6*7}} 200");
+  });
 });
