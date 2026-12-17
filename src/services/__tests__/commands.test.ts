@@ -1,8 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createFakeRedis } from "../../clients/__tests__/fake-redis";
 import { SEARCH_URL } from "../../config/practices";
-import { type Appointment, SearchPausedError } from "../appointment";
+import type { Appointment } from "../appointment";
 import createCommands from "../commands";
+import { SearchPausedError } from "../slot";
 import createWatchService from "../watch";
 
 const chatId = "1";

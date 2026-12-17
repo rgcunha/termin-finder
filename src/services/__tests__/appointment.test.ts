@@ -6,7 +6,8 @@ import {
   DoctolibBlockedError,
 } from "../../clients/doctolib";
 import type { Practice } from "../../config/practices";
-import createAppointmentService, { SearchPausedError } from "../appointment";
+import createAppointmentService from "../appointment";
+import createSlotService, { SearchPausedError } from "../slot";
 
 const now = new Date("2026-12-16T09:00:00.000Z");
 
@@ -35,11 +36,14 @@ function setup(replies: Record<number, AvailabilitySearchResults | Error>) {
     return reply;
   });
   const redis = createFakeRedis();
-  const service = createAppointmentService({
+  const slotService = createSlotService({
     doctolibClient: { searchAvailabilities },
     redisClient: redis.client,
-    practices: Object.keys(replies).map((id) => practice(Number(id))),
     now: () => now,
+  });
+  const service = createAppointmentService({
+    slotService,
+    practices: Object.keys(replies).map((id) => practice(Number(id))),
   });
   return { service, searchAvailabilities, redis };
 }

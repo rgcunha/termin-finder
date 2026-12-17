@@ -3,10 +3,10 @@ import { SEARCH_URL } from "../config/practices";
 import {
   type AppointmentService,
   appointmentService as defaultAppointmentService,
-  SearchPausedError,
 } from "./appointment";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments, formatDate, formatHours } from "./message";
+import { SearchPausedError } from "./slot";
 import {
   watchService as defaultWatchService,
   WATCH_DAYS,

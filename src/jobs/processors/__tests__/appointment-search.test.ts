@@ -1,7 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
 import type Queue from "bull";
 import { createFakeRedis } from "../../../clients/__tests__/fake-redis";
-import { type Appointment, SearchPausedError } from "../../../services/appointment";
+import type { Appointment } from "../../../services/appointment";
+import { SearchPausedError } from "../../../services/slot";
 import createWatchService from "../../../services/watch";
 import createAppointmentSearchProcessor from "../appointment-search";
 
