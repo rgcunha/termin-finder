@@ -1,3 +1,6 @@
 bunx tsc --noEmit
 bunx biome check --staged --write --no-errors-on-unmatched
 git update-index --again
+if git diff --cached --name-only | grep -q '^health-profile-service/'; then
+  node .github/scripts/harness-step.mjs checkService
+fi

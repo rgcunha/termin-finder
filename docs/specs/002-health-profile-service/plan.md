@@ -221,7 +221,7 @@ Two new commands in `.harness.json`:
 
 Tests are in `health-profile-service/src/test/kotlin/`. Tests that start the app are named `…IntTest`.
 
-- [ ] **T1 – Skeleton**: Gradle project, `mise.toml`, kotlinter, first migration, `/actuator/health` against Postgres in Testcontainers, build folders in `.gitignore`, the two commands, the pre-commit hook and CI. Then push and open a draft PR, because CI runs only on PRs, and wait for it to pass before T2 · covers: AC-14 · test: `HealthIntTest` and the CI run
+- [x] **T1 – Skeleton**: Gradle project, `mise.toml`, kotlinter, first migration, `/actuator/health` against Postgres in Testcontainers, build folders in `.gitignore`, the two commands, the pre-commit hook and CI. Then push and open a draft PR, because CI runs only on PRs, and wait for it to pass before T2 · covers: AC-14 · test: `HealthIntTest` and the CI run
 - [ ] **T2 – Coverage rules**: age groups, periods, rules and the coverage function, without Spring · covers: AC-5, AC-6, AC-7, AC-8, AC-9 · test: `CoverageRulesTest`, `PeriodTest`
 - [ ] **T3 – Password**: `WebSecurityConfig` and the check at startup, before any route exists. Tests use an obviously fake password, so the secret scan ignores it · covers: AC-11 · test: `SecurityIntTest` (401 without the password, 404 with it on an unknown path, no start with a short one)
 - [ ] **T4 – Profiles and coverage**: the four routes, validation, repository and log settings · covers: AC-1, AC-2, AC-3, AC-4, AC-10, AC-12 · test: `ProfilesControllerIntTest`, `LogPrivacyIntTest` (unreadable body, invalid period, failing database)
@@ -233,6 +233,8 @@ Tests are in `health-profile-service/src/test/kotlin/`. Tests that start the app
 - Data classes store a period as text, such as `2026-H2`, the same as in the API.
 - The service treats "never" and "I don't remember" alike: no date, so covered now. Whether the bot tells users about that difference is for P03.
 - Tests and code are committed together, as in P01.
+- kotlinter is at 6.0.0, although it's only days old: 5.7 fails with Kotlin 2.4.
+- T1 leaves out the Security and Validation libraries. T3 and T4 add them along with the code that needs them.
 - The PR opens as a draft after T1 instead of after the done check, to prove the toolchain in CI early. It stays a draft until the done check passes.
 
 ## Cut
