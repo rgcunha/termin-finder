@@ -22,6 +22,14 @@ export const practices: Practice[] = [
       "https://www.doctolib.de/allgemeinmedizin/berlin/milana-zarkovic-savic?pid=practice-812011",
   },
   {
+    serviceId: "skin",
+    name: "Katharina Kraft",
+    practiceId: 815415,
+    agendaIds: [2805858],
+    visitMotiveId: 16250139,
+    bookingUrl: "https://www.doctolib.de/hautarzt/berlin/katharina-kraft?pid=practice-815415",
+  },
+  {
     serviceId: "covid",
     name: "Manuela Guggenberger",
     practiceId: 604941,
