@@ -1,0 +1,42 @@
+package healthprofile.domain.service
+
+import healthprofile.domain.model.CheckupId
+import healthprofile.domain.model.Coverage
+import healthprofile.domain.model.HealthProfile
+import healthprofile.domain.model.Period
+import healthprofile.domain.repository.ProfileRepository
+import org.springframework.stereotype.Service
+
+@Service
+class ProfileService(
+    private val profileRepository: ProfileRepository,
+    private val coverageService: CoverageService,
+) {
+    /** Replaces the user's earlier profile, if there is one. */
+    fun saveProfile(profile: HealthProfile): HealthProfile {
+        profile.lastCheckups.forEach { checkPeriod(it.checkupId, it.period) }
+        val existingProfile = profileRepository.findByUserId(profile.userId)
+        return profileRepository.save(profile.copy(id = existingProfile?.id))
+    }
+
+    fun getProfile(userId: String): HealthProfile = profileRepository.findByUserId(userId) ?: throw ProfileNotFound()
+
+    fun deleteProfile(userId: String) {
+        val profile = profileRepository.findByUserId(userId) ?: return
+        profileRepository.delete(profile)
+    }
+
+    fun getCoverages(userId: String): List<Coverage> {
+        val profile = getProfile(userId)
+        val lastCheckups = profile.lastCheckups.associate { it.checkupId to it.period }
+        return coverageService.getCoverages(profile.ageGroup, lastCheckups)
+    }
+
+    private fun checkPeriod(
+        checkupId: CheckupId,
+        period: Period,
+    ) {
+        val currentPeriod = coverageService.getCurrentPeriod(checkupId)
+        if (period.unit != currentPeriod.unit || period > currentPeriod) throw InvalidPeriod()
+    }
+}

@@ -11,3 +11,8 @@ coverage
 .claude/playwright/
 .harness.local.json
 .DS_Store
+
+# Kotlin service
+.gradle
+.kotlin
+health-profile-service/build

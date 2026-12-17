@@ -64,6 +64,18 @@ return pickSlots(searchResults);
 18. **Name variables after their type**, with a word in front that says which ones: a `SlotSearch[]` is `slotSearches`, and the ones that failed are `failedSlotSearches`, not `failed`.
 19. **Let names explain what the code does.** Comment only on a _why_ that the code can't show, such as a limit set by Doctolib.
 
+## Kotlin
+
+The health profile service follows the rules above that don't depend on the language: the guiding rule, layers that call downwards (rule 1), short functions with one job (7), early returns (9), named values (15), and naming and comments (16–19). Its tests start the app against a real Postgres in Testcontainers.
+
+Where Kotlin and Spring do things differently:
+
+- **Classes with constructor injection** replace factory functions (rules 2–5). Spring passes the dependencies, and tests replace a bean such as the `Clock`.
+- **`val` and immutable data classes** replace rules 11 and 12. Change a data class with `copy`.
+- **`when` is fine**, unlike `switch` in rule 9: it's an expression, and the compiler checks that every case of a `sealed` type or enum is covered.
+- **Layers follow Spring:** `domain/api` (controllers, DTOs, exceptions), `domain/service`, `domain/repository`, `domain/model`, and `domain/converter` for `toDTO()` and `toEntity()`.
+- **kotlinter** formats and lints, so style isn't checked in review.
+
 ## Checks
 
 Biome rejects nested ternaries. The other rules are checked in review: Biome's function length rule would count a whole factory as one function.

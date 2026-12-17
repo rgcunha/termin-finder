@@ -1,5 +1,5 @@
 {
-  "$comment": "Read by js-harness hooks, skills and CI. The lean profile gates lint and test before an agent stops, and lint, typecheck and test in /js-harness:done and CI. A git-ignored .harness.local.json overrides any key for one developer.",
+  "$comment": "Read by js-harness hooks, skills and CI. The lean profile gates lint and test before an agent stops, and lint, typecheck, test and checkService in /js-harness:done and CI. A git-ignored .harness.local.json overrides any key for one developer.",
   "profile": "lean",
   "packageManager": "bun",
   "commands": {
@@ -8,8 +8,14 @@
     "lint": "bunx biome check --error-on-warnings .",
     "typecheck": "bunx tsc --noEmit",
     "test": "bun run test",
-    "audit": "bun audit --audit-level=high"
+    "audit": "bun audit --audit-level=high",
+    "checkService": {
+      "run": "mise -C health-profile-service exec -- ./gradlew check",
+      "requires": ["health-profile-service/build.gradle.kts"]
+    },
+    "formatService": "mise -C health-profile-service exec -- ./gradlew formatKotlin"
   },
+  "doneGates": ["lint", "typecheck", "test", "checkService"],
   "architectureModel": null,
   "approvalGates": [
     {
