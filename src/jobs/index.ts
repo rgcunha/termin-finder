@@ -7,7 +7,6 @@ async function shutdown(signal: string): Promise<void> {
   try {
     // Waits for a running job to finish, so it isn't left stalled and run again.
     await worker.stop();
-    // Closes the watch store's connection cleanly instead of dropping it on exit.
     await redisClient.disconnect();
   } catch (err) {
     logger.error("worker did not stop cleanly", { error: errorMessage(err) });

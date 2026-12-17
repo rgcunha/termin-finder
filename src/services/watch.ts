@@ -3,7 +3,6 @@ import { client as defaultRedisClient, type IClient as IRedisClient } from "../c
 export type Watch = {
   chatId: string;
   endsAt: string;
-  // Slots the user already got, so that the same ones aren't sent again.
   sentSlots: string[];
 };
 
@@ -21,7 +20,6 @@ export type WatchServiceDeps = {
 };
 
 export const TIME_ZONE = "Europe/Berlin";
-// When the jobs worker checks for everyone watching, in Berlin time.
 export const WATCH_HOURS = [9, 13, 18];
 export const WATCH_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,7 +32,6 @@ function createWatchService({
 }: WatchServiceDeps = {}): WatchService {
   const watchKey = (chatId: string) => `termin-finder:watch:${chatId}`;
 
-  // Starting again restarts the 3 days.
   async function startWatch(chatId: string): Promise<Watch> {
     const endsAt = new Date(now().getTime() + WATCH_DAYS * DAY_MS).toISOString();
     const watch = { chatId, endsAt, sentSlots: [] };

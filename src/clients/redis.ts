@@ -29,7 +29,6 @@ function createClient(): IClient {
     await redisClient.set(key, JSON.stringify(value), "EX", ttlSeconds);
   }
 
-  // Returns whether the key was set.
   async function setKeyIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean> {
     const reply = await redisClient.set(key, JSON.stringify(value), "EX", ttlSeconds, "NX");
     return reply === "OK";

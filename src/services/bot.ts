@@ -20,7 +20,6 @@ function createSecretPath() {
 const secretPath = createSecretPath();
 const bot = new Telegraf<Context>(token);
 
-// Points Telegram at this app's webhook.
 function registerWebhook(): Promise<true> {
   return bot.telegram.setWebhook(`${process.env.URL}/api/hooks/${secretPath}`);
 }
@@ -32,7 +31,6 @@ async function sendSlots(chatId: string, appointments: Appointment[]): Promise<v
   });
 }
 
-// The buttons run the same commands as /watch and /stop.
 async function askToWatchAgain(chatId: string): Promise<void> {
   await bot.telegram.sendMessage(
     chatId,
@@ -58,7 +56,7 @@ async function replaceQuestion(ctx: Context, text: string): Promise<void> {
   await ctx.editMessageText(text);
 }
 
-// Keeps the slots and their booking links, and only removes the button.
+// Only removes the button, so that the booking links stay usable.
 async function finish(ctx: Context): Promise<void> {
   const text = await commands.stop(getChatId(ctx));
   await ctx.answerCbQuery();
