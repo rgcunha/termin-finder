@@ -54,6 +54,7 @@ function createCommands({
       [
         "/termin shows the next free slots for a service you choose",
         `/watch checks a service ${WATCH_HOURS.length} times a day for ${WATCH_DAYS} days and sends you new free slots`,
+        "/checkups shows which check-ups public insurance covers for you, and from when",
         "/stop ends all checks and deletes your data",
       ].join("\n"),
       "I never book anything: you get a link to book on Doctolib yourself.",

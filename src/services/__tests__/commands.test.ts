@@ -47,6 +47,7 @@ describe("/start", () => {
     expect(text).toContain("preventive check-ups and COVID-19 vaccinations");
     expect(text).toContain("/termin");
     expect(text).toContain("/watch");
+    expect(text).toContain("/checkups");
     expect(text).toContain("/stop");
     expect(redis.values.size).toBe(0);
   });

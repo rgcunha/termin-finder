@@ -1,6 +1,6 @@
 # 003 – /checkups: Plan
 
-- **Status:** Approved
+- **Status:** Done
 - **Intent:** docs/intents/preventive-checkups.md
 - **Roadmap:** P03
 - **Timebox:** part of the intent's half day for P01 to P04. P03 gets about 1½ hours, including review. If time runs out, the items under Cut go first
@@ -207,7 +207,7 @@ sequenceDiagram
 - [x] **T3 – Consent and questions**: consent buttons, the answers string and the questions, saving after the last answer, `editReply`, the new old-button text · covers: AC-1, AC-2, AC-3, AC-4, AC-11 · test: `checkup-questions.test.ts` (each step, "Earlier", invalid strings, a question made on 31 Dec and answered on 1 Jan, year options at 23:30 UTC on 31 Dec), `checkups.test.ts` (nothing stored until the last answer, then the overview), `bot.test.ts` (buttons edit the message, a forged `ans:` gets the old-button reply)
 - [x] **T4 – Overview buttons**: search, "I've been" and "Change answers" · covers: AC-6, AC-7, AC-8 · test: `checkups.test.ts` (buttons only for check-ups covered now; "I've been" keeps the other dates and uses the half-year for the dentist; change asks without consent and keeps the old answers until the last; "I've been" and change after `/stop` → consent, nothing stored), `bot.test.ts` (`been:` sends a new message)
 - [x] **T5 – `/stop`**: delete the answers after the watches, and the reply when that fails · covers: AC-9 · test: `commands.test.ts` (profile deleted; service down → watches ended and the "Stop, service down" reply)
-- [ ] **T6 – Docs**: `/start` text, README (commands, `HEALTH_PROFILE_URL`, structure), plan status → Done. 👤 Then try the whole flow in Telegram with `docker compose up --build`, which repoints the webhook, so only the owner starts it · covers: AC-12 · test: `commands.test.ts` (`/start` lists `/checkups`)
+- [x] **T6 – Docs**: `/start` text, README (commands, `HEALTH_PROFILE_URL`, structure), plan status → Done. 👤 Then try the whole flow in Telegram with `docker compose up --build`, which repoints the webhook, so only the owner starts it · covers: AC-12 · test: `commands.test.ts` (`/start` lists `/checkups`)
 
 ## Decisions
 
@@ -219,6 +219,8 @@ sequenceDiagram
 
 - Each source line has its own checked date, because the rules can be checked on different days.
 - `createCheckups` takes the `logger` as a dependency, so that a test can check what it logs.
+
+- The 👤 run of the whole flow in Telegram (T6) is the owner's, because `docker compose up` repoints the live webhook. It was still to do when T6 was committed.
 
 ## Cut
 

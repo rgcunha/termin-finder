@@ -4,16 +4,19 @@ A Telegram bot (@TerminFinderBot) that finds free appointments for preventive se
 
 ## Bot commands
 
-| Command   | What it does                                                                         |
-| --------- | ------------------------------------------------------------------------------------ |
-| `/start`  | Explains the bot                                                                     |
-| `/termin` | Asks for a service and shows up to 3 free slots at each practice, with booking links |
-| `/watch`  | Asks for a service, checks it 3 times a day for 3 days and sends new free slots      |
-| `/stop`   | Ends all checks and deletes the user's data                                          |
+| Command     | What it does                                                                                               |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| `/start`    | Explains the bot                                                                                           |
+| `/termin`   | Asks for a service and shows up to 3 free slots at each practice, with booking links                       |
+| `/watch`    | Asks for a service, checks it 3 times a day for 3 days and sends new free slots                            |
+| `/checkups` | Shows which check-ups public insurance covers for the user now, and from when the others are covered again |
+| `/stop`     | Ends all checks and deletes the user's data, including their check-up answers                              |
 
 A user can watch several services at once. Each watch runs for 3 days, because the bot can't know whether a user has booked. It only sends a message when there are slots the user has not seen yet. The message lists everything that is free and marks the new slots, and each message has a button to stop that watch. After 3 days the bot asks whether to keep checking for 3 more.
 
 A service without practices replies with a link to Doctolib instead.
+
+`/checkups` first asks for consent, then for the user's age group and when they last had a skin cancer screening, a general check-up and a dentist check-up. It stores the answers in the health profile service only after the last one. The overview says what insurance covers, with the official source of each rule, and never says that someone needs a check-up. For each check-up covered now it has a button to search for it, as `/termin` does, and one to record that the user has had it. "Change answers" asks the questions again.
 
 The bot never books anything, and only answers in private chats.
 
@@ -21,7 +24,7 @@ The bot never books anything, and only answers in private chats.
 
 The project runs as two processes that share a Redis instance:
 
-- **Web app** (`src/index.ts`): receives bot commands from Telegram and answers them. Choosing a service in `/watch` stores the user's chat ID, the service, the end date and the slots already sent in Redis.
+- **Web app** (`src/index.ts`): receives bot commands from Telegram and answers them. Choosing a service in `/watch` stores the user's chat ID, the service, the end date and the slots already sent in Redis. `/checkups` stores the user's answers in the health profile service, under their chat ID.
 - **Jobs worker** (`src/jobs/`): runs scheduled jobs with [Bull](https://github.com/OptimalBits/bull), a Redis-backed job queue.
   - **Appointment search**, every day at 9:00, 13:00 and 18:00 Berlin time: searches each watched service once for everyone watching it, and not at all when nobody is.
   - **Health check**, every minute: requests `URL/api/health`, to confirm the web app is reachable from outside.
@@ -43,7 +46,10 @@ It knows nothing about Telegram, so other apps could use it too. It stores only 
 All routes except the health check need Basic auth, with the username `termin-finder` and `HEALTH_PROFILE_PASSWORD`. A profile looks like this:
 
 ```json
-{ "ageGroup": "35-59", "lastCheckups": { "skin": "2025", "dentist": "2026-H2" } }
+{
+  "ageGroup": "35-59",
+  "lastCheckups": { "skin": "2025", "dentist": "2026-H2" }
+}
 ```
 
 User IDs and profiles never appear in the logs, also when a request fails. The design and its reasons are in `docs/specs/002-health-profile-service/plan.md` and `docs/adr/0002-kotlin-health-profile-service.md`.
@@ -88,6 +94,7 @@ Bun reads environment variables from `.env`.
 | `PRETTY_LOGS`             | `true` for indented JSON logs                                                                           |
 | `ENVIRONMENT`             | Name shown in the REPL prompt                                                                           |
 | `HEALTH_PROFILE_PASSWORD` | Password for the health profile service, at least 32 characters. Create one with `openssl rand -hex 32` |
+| `HEALTH_PROFILE_URL`      | Address of the health profile service, such as `http://localhost:3002`                                  |
 
 Starting the web app points the bot's webhook at `URL`. Use a separate bot token and Redis for development.
 
@@ -137,14 +144,14 @@ Bun runs the TypeScript directly, so there is no build step. TypeScript is only 
 
 ## Start (with Docker)
 
-[compose.yaml](compose.yaml) runs the web app, the jobs worker, a Redis instance, the tunnel, and the health profile service with its Postgres. Settings come from `.env`, except `REDIS_URL`, which points at the Redis container.
+[compose.yaml](compose.yaml) runs the web app, the jobs worker, a Redis instance, the tunnel, and the health profile service with its Postgres. Settings come from `.env`, except `REDIS_URL` and `HEALTH_PROFILE_URL`, which point at the containers.
 
 ```sh
 docker compose up --build
 ```
 
 - Active watches are kept in the `redis-data` volume, and health profiles in `health-profile-data`.
-- The health profile service is on `localhost:3002`, and other containers reach it at `http://health-profile-service:3002`. Without `HEALTH_PROFILE_PASSWORD` in `.env`, it stops after 3 tries and everything else still starts.
+- The health profile service is on `localhost:3002`, and other containers reach it at `http://health-profile-service:3002`. Without `HEALTH_PROFILE_PASSWORD` in `.env`, it stops after 3 tries and everything else still starts; `/checkups` then says it can't reach the answers.
 - Its Postgres has no published port, so only these containers can reach it.
 - Redis is also published on `localhost:6379`, so `bun run start` and `bun run start:jobs` on the host can use it with `REDIS_URL=redis://localhost:6379`.
 - If the tunnel can't get the `rgcunha-termin-finder` subdomain, it gets a random one, and the bot stops receiving commands. Check the `tunnel` logs and update `URL` in `.env` if needed.
@@ -158,13 +165,13 @@ docker run --env-file .env -p 3001:3001 termin-finder
 
 ## Project structure
 
-| Path                      | Contents                                           |
-| ------------------------- | -------------------------------------------------- |
-| `src/index.ts`            | Web app entry point: startup and shutdown          |
-| `src/server.ts`           | Express server: webhook and `GET /api/health`      |
-| `src/services/`           | Bot, appointment search, watches, logging          |
-| `src/clients/`            | Doctolib and Redis clients                         |
-| `src/config/`             | The preventive services and their practices        |
-| `src/jobs/`               | Jobs worker: appointment search, health check      |
-| `bin/repl.ts`             | Interactive console                                |
-| `health-profile-service/` | Health profile service, in Kotlin with Spring Boot |
+| Path                      | Contents                                             |
+| ------------------------- | ---------------------------------------------------- |
+| `src/index.ts`            | Web app entry point: startup and shutdown            |
+| `src/server.ts`           | Express server: webhook and `GET /api/health`        |
+| `src/services/`           | Bot, appointment search, watches, check-ups, logging |
+| `src/clients/`            | Doctolib, Redis and health profile clients           |
+| `src/config/`             | The preventive services and their practices          |
+| `src/jobs/`               | Jobs worker: appointment search, health check        |
+| `bin/repl.ts`             | Interactive console                                  |
+| `health-profile-service/` | Health profile service, in Kotlin with Spring Boot   |
