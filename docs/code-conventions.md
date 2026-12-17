@@ -1,0 +1,65 @@
+# Code conventions
+
+These come from the code as it was written by hand in 2021 (up to `ae2830e`). They keep it easy for a person to read.
+
+**Guiding rule:** you should understand a function in one read, without scrolling. If following a rule makes the code harder to read, the guiding rule wins.
+
+## Structure
+
+1. **Layers call downwards:** entry points → controllers, middleware and jobs → services → clients. Only clients know an external API's URLs and parameter names.
+2. **Use factory functions, not classes.** `createX()` keeps its state and helpers in its closure and ends by returning its public functions. The only exception is a small `Error` subclass that callers recognise with `instanceof`, such as `SearchPausedError`.
+3. **Export three things from a factory module:** its type, a ready-made instance and the factory as default.
+4. **Write the contract first.** An explicit type lists what the factory returns. Data shapes use `type`; clients and infrastructure use an `I…` interface.
+5. **Pass dependencies to the factory**, with the real ones as defaults, so that tests can pass fakes.
+
+```ts
+export type UserService = {
+  addUser(user: User): Promise<void>;
+};
+
+function createUserService({
+  redisClient = defaultRedisClient,
+}: UserServiceDeps = {}): UserService {
+  async function addUser(user: User): Promise<void> {
+    const key = `termin-finder:user:${user.id}`;
+    await redisClient.setKey<User>(key, user);
+  }
+
+  return { addUser };
+}
+
+export const userService = createUserService();
+export default createUserService;
+```
+
+## Functions
+
+6. **Aim for 10 lines or fewer, with one job each.** Count the body, without comments and blank lines. The factory itself doesn't count, only the functions inside it. Split a function by naming a step, not by cutting it at line 10.
+7. **Use `function` declarations for named functions** and arrows for callbacks. Declare parameter and return types.
+8. **Return early.** No `else`, `switch` or nested ternaries. A guard fits on one line: `if (!url) return;`.
+9. **Pass an object when there are many parameters**, and destructure it.
+
+## Data flow
+
+10. **Use `const`, not `let`.** Needing `let` usually means a function is missing.
+11. **Use `map`, `filter`, `some` and `find`** instead of loops and counters. The exception is `for…of` with `await`, when work must run one at a time, such as Doctolib requests.
+12. **Use `async`/`await`**, not `.then()`, and `Promise.all` for independent work. Always await or return a promise.
+13. **Name intermediate values** instead of nesting calls.
+
+```ts
+// Avoid
+return pickSlots(await searchFrom(practice, new Date(nextSlot)));
+
+// Prefer
+const searchResults = await searchFrom(practice, new Date(nextSlot));
+return pickSlots(searchResults);
+```
+
+## Naming and comments
+
+14. **Use plain verbs** (`getUsers`, `addUser`, `sendAppointments`), `is…` or `has…` for yes/no, and full words.
+15. **Let names explain what the code does.** Comment only on a _why_ that the code can't show, such as a limit set by Doctolib.
+
+## Checks
+
+Biome rejects nested ternaries. The other rules are checked in review: Biome's function length rule would count a whole factory as one function.
