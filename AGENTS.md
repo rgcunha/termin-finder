@@ -1,6 +1,6 @@
 # Termin Finder
 
-A Telegram bot that finds free COVID-19 vaccination appointments in Berlin on Doctolib, for people with public insurance. It shows slots and booking links; it never books. Setup, configuration and bot commands are in `README.md`.
+A Telegram bot that finds free appointments for preventive check-ups and COVID-19 vaccinations in Berlin on Doctolib, for people with public insurance. It shows slots and booking links; it never books. Setup, configuration and bot commands are in `README.md`.
 
 ## Stack
 

@@ -1,4 +1,5 @@
 import { practices as defaultPractices, type Practice } from "../config/practices";
+import type { ServiceId } from "../config/preventive-services";
 import { errorMessage, logger } from "./logger";
 import {
   byTime,
@@ -10,11 +11,14 @@ import {
 export type Appointment = {
   practiceName: string;
   slots: string[];
+  // The slots to mark as new in a watch message.
+  newSlots?: string[];
   url: string;
 };
 
 export type AppointmentService = {
-  searchVaccinationAppointments(): Promise<Appointment[]>;
+  searchAppointments(serviceId: ServiceId): Promise<Appointment[]>;
+  hasPractices(serviceId: ServiceId): boolean;
 };
 
 export type AppointmentServiceDeps = {
@@ -50,8 +54,8 @@ function createAppointmentService({
   }
 
   // Unlike Promise.all, this asks one practice at a time, to go easy on Doctolib.
-  async function searchSlotsInAllPractices(): Promise<SlotSearch[]> {
-    return Array.fromAsync(practices, (practice) => trySearchSlots(practice));
+  async function searchSlotsInPractices(servicePractices: Practice[]): Promise<SlotSearch[]> {
+    return Array.fromAsync(servicePractices, (practice) => trySearchSlots(practice));
   }
 
   function toAppointments(slotSearches: SlotSearch[]): Appointment[] {
@@ -70,20 +74,30 @@ function createAppointmentService({
     const failedSlotSearches = slotSearches.filter(({ outcome }) => outcome === "failed");
     if (failedSlotSearches.length === 0) return;
     throw new Error(
-      `Search failed for ${failedSlotSearches.length} of ${practices.length} practices`
+      `Search failed for ${failedSlotSearches.length} of ${slotSearches.length} practices`
     );
   }
 
-  async function searchVaccinationAppointments(): Promise<Appointment[]> {
-    if (practices.length === 0) throw new Error("No practices configured");
-    const slotSearches = await searchSlotsInAllPractices();
+  function getPractices(serviceId: ServiceId): Practice[] {
+    return practices.filter((practice) => practice.serviceId === serviceId);
+  }
+
+  function hasPractices(serviceId: ServiceId): boolean {
+    return getPractices(serviceId).length > 0;
+  }
+
+  async function searchAppointments(serviceId: ServiceId): Promise<Appointment[]> {
+    const servicePractices = getPractices(serviceId);
+    if (servicePractices.length === 0) throw new Error(`No practices configured for ${serviceId}`);
+    const slotSearches = await searchSlotsInPractices(servicePractices);
     const appointments = toAppointments(slotSearches);
     if (appointments.length === 0) checkAllSearched(slotSearches);
     return appointments.toSorted(bySoonestSlot).slice(0, MAX_PRACTICES);
   }
 
   return {
-    searchVaccinationAppointments,
+    searchAppointments,
+    hasPractices,
   };
 }
 

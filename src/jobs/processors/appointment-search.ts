@@ -1,19 +1,22 @@
 import type Queue from "bull";
+import type { ServiceId } from "../../config/preventive-services";
 import type { Appointment, AppointmentService } from "../../services/appointment";
 import { errorMessage, logger } from "../../services/logger";
 import type { Watch, WatchService } from "../../services/watch";
 
 export type AppointmentSearchDeps = {
-  appointmentService: AppointmentService;
+  appointmentService: Pick<AppointmentService, "searchAppointments">;
   watchService: Pick<WatchService, "getWatches" | "endWatch" | "rememberSlots">;
-  sendSlots: (chatId: string, appointments: Appointment[]) => Promise<void>;
-  askToWatchAgain: (chatId: string) => Promise<void>;
+  sendSlots: (chatId: string, serviceId: ServiceId, appointments: Appointment[]) => Promise<void>;
+  askToWatchAgain: (chatId: string, serviceId: ServiceId) => Promise<void>;
   now?: () => Date;
 };
 
 export interface IAppointmentSearchProcessor {
   execute(job: Queue.Job): Promise<void>;
 }
+
+type AppointmentsByService = Map<ServiceId, Appointment[]>;
 
 function createAppointmentSearchProcessor({
   appointmentService,
@@ -26,36 +29,59 @@ function createAppointmentSearchProcessor({
     return Date.parse(watch.endsAt) > startedAt.getTime();
   }
 
-  function toSlots(appointments: Appointment[]): string[] {
-    return appointments.flatMap(({ url, slots }) => slots.map((slot) => `${url} ${slot}`));
+  // Two practices can have a slot at the same time, so the address is part of the key.
+  function toSlotKey({ url }: Appointment, slot: string): string {
+    return `${url} ${slot}`;
   }
 
-  async function searchAppointments(): Promise<Appointment[]> {
+  function toNewSlotKeys(appointment: Appointment): string[] {
+    return (appointment.newSlots ?? []).map((slot) => toSlotKey(appointment, slot));
+  }
+
+  function markNewSlots(watch: Watch, appointments: Appointment[]): Appointment[] {
+    return appointments.map((appointment) => ({
+      ...appointment,
+      newSlots: appointment.slots.filter(
+        (slot) => !watch.sentSlots.includes(toSlotKey(appointment, slot))
+      ),
+    }));
+  }
+
+  async function searchAppointments(serviceId: ServiceId): Promise<Appointment[]> {
     try {
-      return await appointmentService.searchVaccinationAppointments();
+      return await appointmentService.searchAppointments(serviceId);
     } catch (err) {
-      logger.error("Scheduled search failed", { error: errorMessage(err) });
+      logger.error(`Scheduled search for ${serviceId} failed`, { error: errorMessage(err) });
       return [];
     }
   }
 
-  async function searchAppointmentsForWatchers(startedAt: Date): Promise<Appointment[]> {
+  // Like the practices of a service, the services are searched one at a time.
+  async function searchWatchedServices(startedAt: Date): Promise<AppointmentsByService> {
     const watches = await watchService.getWatches();
-    const hasWatchers = watches.some((watch) => isActive(watch, startedAt));
-    return hasWatchers ? searchAppointments() : [];
+    const activeWatches = watches.filter((watch) => isActive(watch, startedAt));
+    const serviceIds = [...new Set(activeWatches.map(({ serviceId }) => serviceId))];
+    const entries = await Array.fromAsync(
+      serviceIds,
+      async (serviceId) => [serviceId, await searchAppointments(serviceId)] as const
+    );
+    return new Map(entries);
   }
 
   async function sendNewSlots(watch: Watch, appointments: Appointment[]): Promise<void> {
-    const slots = toSlots(appointments);
-    const newSlots = slots.filter((slot) => !watch.sentSlots.includes(slot));
-    if (newSlots.length === 0) return;
-    await sendSlots(watch.chatId, appointments);
-    await watchService.rememberSlots(watch, newSlots);
+    const markedAppointments = markNewSlots(watch, appointments);
+    const newSlotKeys = markedAppointments.flatMap(toNewSlotKeys);
+    if (newSlotKeys.length === 0) return;
+    // In the first message every slot is new, so marks would say nothing.
+    const isFirstMessage = watch.sentSlots.length === 0;
+    const appointmentsToSend = isFirstMessage ? appointments : markedAppointments;
+    await sendSlots(watch.chatId, watch.serviceId, appointmentsToSend);
+    await watchService.rememberSlots(watch, newSlotKeys);
   }
 
   // Asks first, so that a watch is only deleted once its user has been told.
   async function endWatch(watch: Watch): Promise<void> {
-    await askToWatchAgain(watch.chatId);
+    await askToWatchAgain(watch.chatId, watch.serviceId);
     await watchService.endWatch(watch);
   }
 
@@ -75,13 +101,16 @@ function createAppointmentSearchProcessor({
 
   async function execute(job: Queue.Job): Promise<void> {
     const startedAt = now();
-    const appointments = await searchAppointmentsForWatchers(startedAt);
+    const appointmentsByService = await searchWatchedServices(startedAt);
     // Read again, because users may have stopped or restarted their watch during the search.
     const watches = await watchService.getWatches();
     for (const watch of watches) {
+      const appointments = appointmentsByService.get(watch.serviceId) ?? [];
       await updateWatch(watch, appointments, startedAt);
     }
-    logger.info(`Job ${job.id}: ${watches.length} watches, ${appointments.length} slots found`);
+    logger.info(
+      `Job ${job.id}: ${watches.length} watches, ${appointmentsByService.size} services searched`
+    );
   }
 
   return { execute };

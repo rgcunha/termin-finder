@@ -1,11 +1,11 @@
 import { client as redisClient } from "./clients/redis";
 import httpServer from "./server";
-import { registerWebhook } from "./services/bot";
+import { botService } from "./services/bot";
 import { errorMessage, logger } from "./services/logger";
 
 function start(): void {
   logger.info("Booting up...");
-  registerWebhook().catch((err) => {
+  botService.registerWebhook().catch((err) => {
     logger.error("Could not register the Telegram webhook", { error: errorMessage(err) });
   });
   httpServer.start();

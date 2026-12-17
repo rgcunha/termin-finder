@@ -1,17 +1,19 @@
 # Termin Finder
 
-A Telegram bot (@TerminFinderBot) that finds free COVID-19 vaccination appointments in Berlin on Doctolib, for people with public insurance. Written in TypeScript and run with [Bun](https://bun.com).
+A Telegram bot (@TerminFinderBot) that finds free appointments for preventive services in Berlin on Doctolib, for people with public insurance: skin cancer screening, general check-up, dentist check-up and COVID-19 vaccination. Written in TypeScript and run with [Bun](https://bun.com).
 
 ## Bot commands
 
-| Command   | What it does                                                  |
-| --------- | ------------------------------------------------------------- |
-| `/start`  | Explains the bot                                              |
-| `/termin` | Shows up to 3 free slots at each practice, with booking links |
-| `/watch`  | Checks 3 times a day for 3 days and sends new free slots      |
-| `/stop`   | Ends the checks and deletes the user's data                   |
+| Command   | What it does                                                                         |
+| --------- | ------------------------------------------------------------------------------------ |
+| `/start`  | Explains the bot                                                                     |
+| `/termin` | Asks for a service and shows up to 3 free slots at each practice, with booking links |
+| `/watch`  | Asks for a service, checks it 3 times a day for 3 days and sends new free slots      |
+| `/stop`   | Ends all checks and deletes the user's data                                          |
 
-A watch runs for 3 days, because the bot can't know whether a user has booked. It only sends a message when there are slots the user has not seen yet, and each message has a button to stop. After 3 days the bot asks whether to keep checking for 3 more.
+A user can watch several services at once. Each watch runs for 3 days, because the bot can't know whether a user has booked. It only sends a message when there are slots the user has not seen yet. The message lists everything that is free and marks the new slots, and each message has a button to stop that watch. After 3 days the bot asks whether to keep checking for 3 more.
+
+A service without practices replies with a link to Doctolib instead.
 
 The bot never books anything, and only answers in private chats.
 
@@ -19,9 +21,9 @@ The bot never books anything, and only answers in private chats.
 
 The project runs as two processes that share a Redis instance:
 
-- **Web app** (`src/index.ts`): receives bot commands from Telegram and answers them. `/watch` stores the user's chat ID, the end date and the slots already sent in Redis.
+- **Web app** (`src/index.ts`): receives bot commands from Telegram and answers them. Choosing a service in `/watch` stores the user's chat ID, the service, the end date and the slots already sent in Redis.
 - **Jobs worker** (`src/jobs/`): runs scheduled jobs with [Bull](https://github.com/OptimalBits/bull), a Redis-backed job queue.
-  - **Appointment search**, every day at 9:00, 13:00 and 18:00 Berlin time: searches once for everyone watching, and not at all when nobody is.
+  - **Appointment search**, every day at 9:00, 13:00 and 18:00 Berlin time: searches each watched service once for everyone watching it, and not at all when nobody is.
   - **Health check**, every minute: requests `URL/api/health`, to confirm the web app is reachable from outside.
 
 ### Limits on Doctolib requests
@@ -29,7 +31,7 @@ The project runs as two processes that share a Redis instance:
 Doctolib has no public API. The bot uses the request behind its booking calendar, which is undocumented and may change, so it asks as little as possible:
 
 - A search sends one request per practice, or two when the next 5 days are full. It asks one practice at a time, and only because a user asked for it.
-- Each user can send `/termin` once a minute.
+- Each user can search once a minute, across all services.
 - After a 403 or 429 response, all searches pause for 24 hours and the bot replies with a Doctolib link instead.
 - Requests identify themselves as `termin-finder-bot`.
 
@@ -70,9 +72,10 @@ Starting the web app points the bot's webhook at `URL`. Use a separate bot token
 
 Practices are listed by hand in `src/config/practices.ts`:
 
-1. Open the practice on Doctolib and choose the COVID-19 vaccination until the calendar appears.
+1. Open the practice on Doctolib and choose the appointment type, for people with public insurance, until the calendar appears.
 2. In the browser's developer tools, find the `availabilities` request in the Network tab.
 3. Copy `practice_ids`, `agenda_ids` and `visit_motive_id` from its URL, and the address of the practice's page as `bookingUrl`.
+4. Set `serviceId` to one of the services in `src/config/preventive-services.ts`.
 
 IDs can go out of date, which may look like a practice without free slots, so check the list now and then.
 
@@ -128,6 +131,6 @@ docker run --env-file .env -p 3001:3001 termin-finder
 | `src/server.ts` | Express server: webhook and `GET /api/health` |
 | `src/services/` | Bot, appointment search, watches, logging     |
 | `src/clients/`  | Doctolib and Redis clients                    |
-| `src/config/`   | The practices to search                       |
+| `src/config/`   | The preventive services and their practices   |
 | `src/jobs/`     | Jobs worker: appointment search, health check |
 | `bin/repl.ts`   | Interactive console                           |

@@ -1,3 +1,4 @@
+import type { PreventiveService } from "../config/preventive-services";
 import type { Appointment } from "./appointment";
 import { TIME_ZONE } from "./watch";
 
@@ -21,17 +22,20 @@ export function formatHours(hours: number[]): string {
   return new Intl.ListFormat("en-GB").format(hours.map((hour) => `${hour}:00`));
 }
 
-function formatSlot(slot: string): string {
+function formatSlot(slot: string, isNew: boolean): string {
   const date = new Date(slot);
-  return `• ${formatDate(date)}, ${timeFormat.format(date)}`;
+  const text = `• ${formatDate(date)}, ${timeFormat.format(date)}`;
+  return isNew ? `${text} 🆕` : text;
 }
 
-function formatAppointment({ practiceName, slots, url }: Appointment): string {
-  return [practiceName, ...slots.map(formatSlot), url].join("\n");
+function formatAppointment({ practiceName, slots, newSlots = [], url }: Appointment): string {
+  const slotLines = slots.map((slot) => formatSlot(slot, newSlots.includes(slot)));
+  return [practiceName, ...slotLines, url].join("\n");
 }
 
-export function formatAppointments(appointments: Appointment[]): string {
-  return ["📆 Free COVID-19 vaccination slots:", ...appointments.map(formatAppointment)].join(
-    "\n\n"
-  );
+export function formatAppointments(
+  { name }: PreventiveService,
+  appointments: Appointment[]
+): string {
+  return [`📆 ${name}: free slots`, ...appointments.map(formatAppointment)].join("\n\n");
 }

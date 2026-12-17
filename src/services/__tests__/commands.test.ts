@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createFakeRedis } from "../../clients/__tests__/fake-redis";
-import { SEARCH_URL } from "../../config/practices";
+import { preventiveServices, type ServiceId } from "../../config/preventive-services";
 import type { Appointment } from "../appointment";
 import createCommands from "../commands";
 import { SearchPausedError } from "../slot";
@@ -13,104 +13,176 @@ const appointment: Appointment = {
   url: "https://example.test/1",
 };
 
-function setup(search: () => Promise<Appointment[]> = async () => []) {
-  const searchVaccinationAppointments = mock(search);
+type SetupOptions = {
+  search?: (serviceId: ServiceId) => Promise<Appointment[]>;
+  hasPractices?: () => boolean;
+};
+
+function setup({ search = async () => [], hasPractices = () => true }: SetupOptions = {}) {
+  const searchAppointments = mock(search);
   const redis = createFakeRedis();
   const watchService = createWatchService({
     redisClient: redis.client,
     now: () => new Date("2026-12-16T09:00:00.000Z"),
   });
   const commands = createCommands({
-    appointmentService: { searchVaccinationAppointments },
+    appointmentService: { searchAppointments, hasPractices },
     watchService,
     redisClient: redis.client,
   });
-  return { commands, searchVaccinationAppointments, watchService, redis };
+  return { commands, searchAppointments, watchService, redis };
 }
 
 describe("/start", () => {
   it("explains the commands without storing anything", async () => {
     const { commands, redis } = setup();
 
-    expect(await commands.start()).toContain("/termin");
+    const { text } = await commands.start();
+
+    expect(text).toContain("preventive check-ups and COVID-19 vaccinations");
+    expect(text).toContain("/termin");
+    expect(text).toContain("/watch");
+    expect(text).toContain("/stop");
     expect(redis.values.size).toBe(0);
   });
 });
 
 describe("/termin", () => {
-  it("replies with the slots found", async () => {
-    const { commands } = setup(async () => [appointment]);
+  it("lists the services without searching or starting the cooldown", async () => {
+    const { commands, searchAppointments, redis } = setup();
 
-    const reply = await commands.termin(chatId);
+    const { buttons } = await commands.termin();
 
-    expect(reply).toContain("Praxis 1");
-    expect(reply).toContain("https://example.test/1");
+    expect(buttons).toEqual([
+      { text: "Skin cancer screening", action: "termin:skin" },
+      { text: "General check-up", action: "termin:checkup" },
+      { text: "Dentist check-up", action: "termin:dentist" },
+      { text: "COVID-19 vaccination", action: "termin:covid" },
+    ]);
+    expect(searchAppointments).not.toHaveBeenCalled();
+    expect(redis.values.size).toBe(0);
+  });
+});
+
+describe("choosing a service in /termin", () => {
+  it("replies with the slots found for that service", async () => {
+    const { commands, searchAppointments } = setup({ search: async () => [appointment] });
+
+    const { text } = await commands.search(chatId, "skin");
+
+    expect(searchAppointments.mock.calls).toEqual([["skin"]]);
+    expect(text).toContain("Skin cancer screening");
+    expect(text).toContain("Praxis 1");
+    expect(text).toContain("https://example.test/1");
   });
 
-  it("suggests /watch when there are no slots", async () => {
+  it("offers to keep looking when there are no slots", async () => {
     const { commands } = setup();
 
-    const reply = await commands.termin(chatId);
+    const { text, buttons } = await commands.search(chatId, "skin");
 
-    expect(reply).toContain("No free slots");
-    expect(reply).toContain("/watch");
+    expect(text).toContain("Skin cancer screening: no free slots");
+    expect(buttons).toEqual([{ text: "Keep looking for 3 days", action: "watch:skin" }]);
   });
 
-  it("allows one search per minute for each user", async () => {
-    const { commands, searchVaccinationAppointments, redis } = setup();
+  it("links to Doctolib when the service has no practices yet", async () => {
+    const { commands, searchAppointments, redis } = setup({ hasPractices: () => false });
 
-    await commands.termin(chatId);
-    const reply = await commands.termin(chatId);
-    expect(reply).toContain("once a minute");
-    expect(searchVaccinationAppointments).toHaveBeenCalledTimes(1);
+    const { text } = await commands.search(chatId, "dentist");
+
+    expect(text).toContain("Dentist check-up");
+    expect(text).toContain(preventiveServices.dentist.searchUrl);
+    expect(searchAppointments).not.toHaveBeenCalled();
+    expect(redis.values.size).toBe(0);
+  });
+
+  it("allows one search per minute for each user, across services", async () => {
+    const { commands, searchAppointments, redis } = setup();
+
+    await commands.search(chatId, "skin");
+    const { text } = await commands.search(chatId, "dentist");
+    expect(text).toContain("once a minute");
+    expect(searchAppointments).toHaveBeenCalledTimes(1);
     expect([...redis.ttls.values()]).toEqual([60]);
 
-    await commands.termin("2");
-    expect(searchVaccinationAppointments).toHaveBeenCalledTimes(2);
+    await commands.search("2", "skin");
+    expect(searchAppointments).toHaveBeenCalledTimes(2);
   });
 
-  it("links to Doctolib while searches are paused", async () => {
-    const { commands } = setup(async () => {
-      throw new SearchPausedError();
+  it.each([
+    ["are paused", new SearchPausedError(), "paused"],
+    ["fail", new Error("timeout"), "didn't work"],
+  ])("links to the service on Doctolib when searches %s", async (_when, error, expected) => {
+    const { commands } = setup({
+      search: async () => {
+        throw error;
+      },
     });
 
-    const reply = await commands.termin(chatId);
+    const { text } = await commands.search(chatId, "skin");
 
-    expect(reply).toContain("paused");
-    expect(reply).toContain(SEARCH_URL);
-  });
-
-  it("links to Doctolib when the search fails", async () => {
-    const { commands } = setup(async () => {
-      throw new Error("timeout");
-    });
-
-    const reply = await commands.termin(chatId);
-
-    expect(reply).toContain("didn't work");
-    expect(reply).toContain(SEARCH_URL);
+    expect(text).toContain(expected);
+    expect(text).toContain(preventiveServices.skin.searchUrl);
   });
 });
 
 describe("/watch", () => {
-  it("starts a watch and names its end date, without searching", async () => {
-    const { commands, watchService, searchVaccinationAppointments } = setup();
+  it("lists the services without starting a watch", async () => {
+    const { commands, redis } = setup();
 
-    const reply = await commands.watch(chatId);
+    const { buttons = [] } = await commands.watch();
 
-    expect(reply).toContain("until Sat 19 Dec");
-    expect(reply).toContain("9:00, 13:00 and 18:00");
-    expect(await watchService.getWatches()).toHaveLength(1);
-    expect(searchVaccinationAppointments).not.toHaveBeenCalled();
+    expect(buttons.map(({ action }) => action)).toEqual([
+      "watch:skin",
+      "watch:checkup",
+      "watch:dentist",
+      "watch:covid",
+    ]);
+    expect(redis.values.size).toBe(0);
+  });
+});
+
+describe("choosing a service in /watch", () => {
+  it("starts a watch and names its service and end date, without searching", async () => {
+    const { commands, watchService, searchAppointments } = setup();
+
+    const { text } = await commands.startWatch(chatId, "skin");
+
+    expect(text).toContain("Skin cancer screening");
+    expect(text).toContain("until Sat 19 Dec");
+    expect(text).toContain("9:00, 13:00 and 18:00");
+    expect(await watchService.getWatches()).toMatchObject([{ chatId, serviceId: "skin" }]);
+    expect(searchAppointments).not.toHaveBeenCalled();
+  });
+
+  it("links to Doctolib when the service has no practices yet", async () => {
+    const { commands, watchService } = setup({ hasPractices: () => false });
+
+    const { text } = await commands.startWatch(chatId, "dentist");
+
+    expect(text).toContain(preventiveServices.dentist.searchUrl);
+    expect(await watchService.getWatches()).toEqual([]);
+  });
+
+  it("ends the watch for one service only", async () => {
+    const { commands, watchService } = setup();
+    await commands.startWatch(chatId, "skin");
+    await commands.startWatch(chatId, "dentist");
+
+    const { text } = await commands.stopWatch(chatId, "skin");
+
+    expect(text).toContain("Skin cancer screening");
+    expect(await watchService.getWatches()).toMatchObject([{ serviceId: "dentist" }]);
   });
 });
 
 describe("/stop", () => {
-  it("ends the watch", async () => {
+  it("ends every watch", async () => {
     const { commands, watchService } = setup();
-    await commands.watch(chatId);
+    await watchService.startWatch(chatId, "skin");
+    await watchService.startWatch(chatId, "dentist");
 
-    expect(await commands.stop(chatId)).toContain("deleted");
+    expect((await commands.stop(chatId)).text).toContain("deleted");
     expect(await watchService.getWatches()).toEqual([]);
   });
 });
