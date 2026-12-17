@@ -79,10 +79,11 @@ describe("appointment search processor", () => {
 
   it("searches each watched service once, one after the other", async () => {
     let running = 0;
+    let maxRunning = 0;
     const { runAt, searchAppointments, sendSlots } = await setup({
       search: async (serviceId) => {
         running += 1;
-        expect(running).toBe(1);
+        maxRunning = Math.max(maxRunning, running);
         await Bun.sleep(1);
         running -= 1;
         return serviceId === "skin" ? [appointment] : [];
@@ -93,6 +94,7 @@ describe("appointment search processor", () => {
 
     await runAt("2026-12-17T08:00:00.000Z");
 
+    expect(maxRunning).toBe(1);
     expect(searchAppointments.mock.calls).toEqual([["skin"], ["dentist"]]);
     expect(sendSlots.mock.calls.map(([chatId, serviceId]) => [chatId, serviceId])).toEqual([
       ["1", "skin"],
@@ -127,6 +129,19 @@ describe("appointment search processor", () => {
     slot = "2026-12-18T08:00:00.000+01:00";
     await runAt("2026-12-17T17:00:00.000Z");
     expect(sendSlots).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves out slots and practices that were already sent", async () => {
+    const otherAppointment = { ...appointment, url: "https://example.test/2" };
+    const newSlot = "2026-12-21T08:00:00.000+01:00";
+    let appointments = [appointment, otherAppointment];
+    const { runAt, sendSlots } = await setup({ search: async () => appointments });
+
+    await runAt("2026-12-17T08:00:00.000Z");
+    appointments = [{ ...appointment, slots: [...appointment.slots, newSlot] }, otherAppointment];
+    await runAt("2026-12-17T12:00:00.000Z");
+
+    expect(sendSlots.mock.calls[1]).toEqual(["1", "skin", [{ ...appointment, slots: [newSlot] }]]);
   });
 
   it("stays quiet when slots only disappear and come back", async () => {

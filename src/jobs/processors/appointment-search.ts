@@ -29,8 +29,23 @@ function createAppointmentSearchProcessor({
     return Date.parse(watch.endsAt) > startedAt.getTime();
   }
 
-  function toSlots(appointments: Appointment[]): string[] {
-    return appointments.flatMap(({ url, slots }) => slots.map((slot) => `${url} ${slot}`));
+  // Two practices can have a slot at the same time, so the address is part of the key.
+  function toSlotKey({ url }: Appointment, slot: string): string {
+    return `${url} ${slot}`;
+  }
+
+  function toSlotKeys(appointment: Appointment): string[] {
+    return appointment.slots.map((slot) => toSlotKey(appointment, slot));
+  }
+
+  function toNewAppointments(watch: Watch, appointments: Appointment[]): Appointment[] {
+    const newAppointments = appointments.map((appointment) => ({
+      ...appointment,
+      slots: appointment.slots.filter(
+        (slot) => !watch.sentSlots.includes(toSlotKey(appointment, slot))
+      ),
+    }));
+    return newAppointments.filter(({ slots }) => slots.length > 0);
   }
 
   async function searchAppointments(serviceId: ServiceId): Promise<Appointment[]> {
@@ -55,11 +70,10 @@ function createAppointmentSearchProcessor({
   }
 
   async function sendNewSlots(watch: Watch, appointments: Appointment[]): Promise<void> {
-    const slots = toSlots(appointments);
-    const newSlots = slots.filter((slot) => !watch.sentSlots.includes(slot));
-    if (newSlots.length === 0) return;
-    await sendSlots(watch.chatId, watch.serviceId, appointments);
-    await watchService.rememberSlots(watch, newSlots);
+    const newAppointments = toNewAppointments(watch, appointments);
+    if (newAppointments.length === 0) return;
+    await sendSlots(watch.chatId, watch.serviceId, newAppointments);
+    await watchService.rememberSlots(watch, newAppointments.flatMap(toSlotKeys));
   }
 
   // Asks first, so that a watch is only deleted once its user has been told.

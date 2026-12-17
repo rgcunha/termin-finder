@@ -161,7 +161,10 @@ describe("buttons", () => {
 
     expect(commands.startWatch).toHaveBeenCalledWith("7", "skin");
     expect(getMethods()).toEqual(["answerCallbackQuery", "editMessageText"]);
-    expect(telegram.calls[1].payload.text).toBe("started");
+    expect(telegram.calls[1].payload).toMatchObject({
+      text: "started",
+      link_preview_options: { is_disabled: true },
+    });
   });
 
   it("ends the watch for one service and keeps the links", async () => {

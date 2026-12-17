@@ -37,6 +37,19 @@ describe("watch service", () => {
     expect(await service.getWatches()).toEqual([watch]);
   });
 
+  it("restarts one service and leaves the others alone", async () => {
+    const { service, clock } = setup();
+    const dentistWatch = await service.startWatch(chatId, "dentist");
+    await service.rememberSlots(dentistWatch, ["a"]);
+    await service.startWatch(chatId, "skin");
+
+    clock.now = new Date("2026-12-18T09:00:00.000Z");
+    const skinWatch = await service.startWatch(chatId, "skin");
+
+    const watches = await service.getWatches();
+    expect(watches).toEqual([skinWatch, { ...dentistWatch, sentSlots: ["a"] }]);
+  });
+
   it("stops one service and keeps watching the others", async () => {
     const { service } = setup();
     await service.startWatch(chatId, "skin");

@@ -102,7 +102,7 @@ function createBotService({
   async function watchAgain(ctx: Context, serviceId: ServiceId): Promise<void> {
     const { text } = await commands.startWatch(getChatId(ctx), serviceId);
     await ctx.answerCbQuery();
-    await ctx.editMessageText(text);
+    await ctx.editMessageText(text, NO_PREVIEW);
   }
 
   // Only removes the button, so that the booking links stay usable.
