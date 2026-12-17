@@ -25,7 +25,6 @@ export interface IClient {
   searchAvailabilities(params: AvailabilitySearchParams): Promise<AvailabilitySearchResults>;
 }
 
-// Doctolib refused the request, so no more should be sent for a while.
 export class DoctolibBlockedError extends Error {
   constructor(status: number) {
     super(`Doctolib refused the request with status code ${status}`);
@@ -39,31 +38,34 @@ function createClient(baseUrl = process.env.DOCTOLIB_API_URL as string): IClient
     headers: { "User-Agent": `termin-finder-bot/${version}` },
   });
 
-  async function searchAvailabilities({
-    startDateTime,
-    visitMotiveId,
-    agendaIds,
-    insuranceSector,
-    practiceId,
-    limit,
-  }: AvailabilitySearchParams): Promise<AvailabilitySearchResults> {
-    const url = `${baseUrl}/search/availabilities.json`;
-    const params = {
+  function toQueryParams(searchParams: AvailabilitySearchParams): Record<string, unknown> {
+    return {
       telehealth: false,
-      limit,
-      start_date_time: startDateTime,
-      visit_motive_id: visitMotiveId,
-      agenda_ids: agendaIds.join("-"),
-      insurance_sector: insuranceSector,
-      practice_ids: practiceId,
+      limit: searchParams.limit,
+      start_date_time: searchParams.startDateTime,
+      visit_motive_id: searchParams.visitMotiveId,
+      agenda_ids: searchParams.agendaIds.join("-"),
+      insurance_sector: searchParams.insuranceSector,
+      practice_ids: searchParams.practiceId,
     };
+  }
+
+  function toClientError(err: unknown): unknown {
+    const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+    if (status === 403 || status === 429) return new DoctolibBlockedError(status);
+    return err;
+  }
+
+  async function searchAvailabilities(
+    searchParams: AvailabilitySearchParams
+  ): Promise<AvailabilitySearchResults> {
+    const url = `${baseUrl}/search/availabilities.json`;
+    const params = toQueryParams(searchParams);
     try {
       const axiosResponse = await httpClient.get(url, { params });
       return axiosResponse.data;
     } catch (err) {
-      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
-      if (status === 403 || status === 429) throw new DoctolibBlockedError(status);
-      throw err;
+      throw toClientError(err);
     }
   }
 

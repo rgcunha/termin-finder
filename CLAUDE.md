@@ -1,4 +1,5 @@
 @AGENTS.md
+@docs/code-conventions.md
 
 ## Claude Code
 

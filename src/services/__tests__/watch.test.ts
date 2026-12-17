@@ -58,10 +58,10 @@ describe("watch service", () => {
     const watch = await service.startWatch(chatId);
 
     await service.rememberSlots(watch, ["a"]);
-    const [updated] = await service.getWatches();
-    expect(updated.sentSlots).toEqual(["a"]);
+    const [updatedWatch] = await service.getWatches();
+    expect(updatedWatch.sentSlots).toEqual(["a"]);
 
-    await service.rememberSlots(updated, ["b"]);
+    await service.rememberSlots(updatedWatch, ["b"]);
     expect((await service.getWatches())[0].sentSlots).toEqual(["a", "b"]);
 
     await service.startWatch(chatId);
@@ -80,14 +80,14 @@ describe("watch service", () => {
 
   it("leaves a watch alone that was restarted in the meantime", async () => {
     const { service, clock } = setup();
-    const old = await service.startWatch(chatId);
+    const oldWatch = await service.startWatch(chatId);
     clock.now = new Date("2026-12-18T09:00:00.000Z");
-    const restarted = await service.startWatch(chatId);
+    const restartedWatch = await service.startWatch(chatId);
 
-    await service.rememberSlots(old, ["a"]);
-    await service.endWatch(old);
+    await service.rememberSlots(oldWatch, ["a"]);
+    await service.endWatch(oldWatch);
 
-    expect(await service.getWatches()).toEqual([restarted]);
+    expect(await service.getWatches()).toEqual([restartedWatch]);
   });
 
   it("ends a watch that wasn't restarted", async () => {

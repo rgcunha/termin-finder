@@ -3,6 +3,7 @@ import { client as doctolibClient } from "../src/clients/doctolib";
 import { client as redisClient } from "../src/clients/redis";
 import server from "../src/server";
 import { appointmentService } from "../src/services/appointment";
+import { slotService } from "../src/services/slot";
 import { watchService } from "../src/services/watch";
 
 // open the repl session
@@ -18,6 +19,7 @@ replServer.context.clients = {
 };
 replServer.context.services = {
   appointmentService,
+  slotService,
   watchService,
 };
 

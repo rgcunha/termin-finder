@@ -1,14 +1,15 @@
 import { describe, expect, it, mock } from "bun:test";
 import type Queue from "bull";
 import { createFakeRedis } from "../../../clients/__tests__/fake-redis";
-import { type Appointment, SearchPausedError } from "../../../services/appointment";
+import type { Appointment } from "../../../services/appointment";
+import { SearchPausedError } from "../../../services/slot";
 import createWatchService from "../../../services/watch";
 import createAppointmentSearchProcessor from "../appointment-search";
 
 const job = { id: "1" } as Queue.Job;
 const appointment: Appointment = {
   practiceName: "Praxis 1",
-  starts: ["2026-12-20T08:00:00.000+01:00"],
+  slots: ["2026-12-20T08:00:00.000+01:00"],
   url: "https://example.test/1",
 };
 
@@ -70,29 +71,33 @@ describe("appointment search processor", () => {
   });
 
   it("only messages again when there are new slots", async () => {
-    let start = "2026-12-20T08:00:00.000+01:00";
+    let slot = "2026-12-20T08:00:00.000+01:00";
     const { runAt, sendSlots } = await setup({
-      search: async () => [{ ...appointment, starts: [start] }],
+      search: async () => [{ ...appointment, slots: [slot] }],
     });
 
     await runAt("2026-12-17T08:00:00.000Z");
     await runAt("2026-12-17T12:00:00.000Z");
     expect(sendSlots).toHaveBeenCalledTimes(1);
 
-    start = "2026-12-18T08:00:00.000+01:00";
+    slot = "2026-12-18T08:00:00.000+01:00";
     await runAt("2026-12-17T17:00:00.000Z");
     expect(sendSlots).toHaveBeenCalledTimes(2);
   });
 
   it("stays quiet when slots only disappear and come back", async () => {
-    const other = { ...appointment, practiceName: "Praxis 2", url: "https://example.test/2" };
-    let found = [appointment, other];
-    const { runAt, sendSlots } = await setup({ search: async () => found });
+    const otherAppointment = {
+      ...appointment,
+      practiceName: "Praxis 2",
+      url: "https://example.test/2",
+    };
+    let appointments = [appointment, otherAppointment];
+    const { runAt, sendSlots } = await setup({ search: async () => appointments });
 
     await runAt("2026-12-17T08:00:00.000Z");
-    found = [appointment];
+    appointments = [appointment];
     await runAt("2026-12-17T12:00:00.000Z");
-    found = [appointment, other];
+    appointments = [appointment, otherAppointment];
     await runAt("2026-12-17T17:00:00.000Z");
 
     expect(sendSlots).toHaveBeenCalledTimes(1);
@@ -150,8 +155,8 @@ describe("appointment search processor", () => {
       for (let day = 16; day <= 22; day++) {
         // 9:00, 13:00 and 18:00 in Berlin.
         for (const hour of ["08", "12", "17"]) {
-          const run = `2026-12-${day}T${hour}:00:00.000Z`;
-          if (run > startedAt) await runAt(run);
+          const time = `2026-12-${day}T${hour}:00:00.000Z`;
+          if (time > startedAt) await runAt(time);
         }
       }
 

@@ -6,12 +6,12 @@ describe("formatAppointments", () => {
     const text = formatAppointments([
       {
         practiceName: "Praxis 1",
-        starts: ["2026-12-17T07:00:00.000Z", "2026-12-17T17:30:00.000+01:00"],
+        slots: ["2026-12-17T07:00:00.000Z", "2026-12-17T17:30:00.000+01:00"],
         url: "https://example.test/1",
       },
       {
         practiceName: "Praxis 2",
-        starts: ["2026-12-18T09:30:00.000+01:00"],
+        slots: ["2026-12-18T09:30:00.000+01:00"],
         url: "https://example.test/2",
       },
     ]);

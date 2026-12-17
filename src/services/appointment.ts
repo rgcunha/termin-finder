@@ -1,16 +1,15 @@
-import {
-  type AvailabilitySearchResults,
-  DoctolibBlockedError,
-  client as defaultDoctolibClient,
-  type IClient as IDoctolibClient,
-} from "../clients/doctolib";
-import { client as defaultRedisClient, type IClient as IRedisClient } from "../clients/redis";
 import { practices as defaultPractices, type Practice } from "../config/practices";
 import { errorMessage, logger } from "./logger";
+import {
+  byTime,
+  slotService as defaultSlotService,
+  SearchPausedError,
+  type SlotService,
+} from "./slot";
 
 export type Appointment = {
   practiceName: string;
-  starts: string[];
+  slots: string[];
   url: string;
 };
 
@@ -19,109 +18,68 @@ export type AppointmentService = {
 };
 
 export type AppointmentServiceDeps = {
-  doctolibClient?: IDoctolibClient;
-  redisClient?: Pick<IRedisClient, "getValue" | "setKey">;
+  slotService?: SlotService;
   practices?: Practice[];
-  now?: () => Date;
+};
+
+type SlotSearch = {
+  practice: Practice;
+  slots: string[];
+  outcome: "searched" | "failed" | "paused";
 };
 
 const MAX_PRACTICES = 3;
-const SLOTS_PER_PRACTICE = 3;
-const DAYS_PER_SEARCH = 5;
-const PAUSE_KEY = "termin-finder:search-paused";
-const PAUSE_SECONDS = 24 * 60 * 60;
-
-export class SearchPausedError extends Error {
-  constructor() {
-    super("Searches are paused because Doctolib refused a request");
-    this.name = "SearchPausedError";
-  }
-}
 
 function createAppointmentService({
-  doctolibClient = defaultDoctolibClient,
-  redisClient = defaultRedisClient,
+  slotService = defaultSlotService,
   practices = defaultPractices,
-  now = () => new Date(),
 }: AppointmentServiceDeps = {}): AppointmentService {
-  function byTime(a: string, b: string): number {
-    return Date.parse(a) - Date.parse(b);
+  function bySoonestSlot(a: Appointment, b: Appointment): number {
+    return byTime(a.slots[0], b.slots[0]);
   }
 
-  // Offers a choice of times: the first and last slot of the first free day and the first slot of the
-  // next free day. Fills up with the earliest other slots when those are fewer than 3.
-  function pickSlots({ availabilities }: AvailabilitySearchResults): string[] {
-    const days = availabilities.map(({ slots }) => slots.toSorted(byTime)).filter((d) => d.length);
-    if (days.length === 0) return [];
-
-    const [firstDay, nextDay = []] = days;
-    const preferred = [firstDay[0], ...firstDay.slice(-1), ...nextDay.slice(0, 1)];
-    return [...new Set([...preferred, ...days.flat()])].slice(0, SLOTS_PER_PRACTICE).sort(byTime);
-  }
-
-  // Once Doctolib refuses a request, no process asks again until the pause in Redis has expired.
-  async function searchFrom(practice: Practice, start: Date): Promise<AvailabilitySearchResults> {
-    if (await redisClient.getValue(PAUSE_KEY)) throw new SearchPausedError();
+  async function trySearchSlots(practice: Practice): Promise<SlotSearch> {
     try {
-      return await doctolibClient.searchAvailabilities({
-        startDateTime: start.toISOString(),
-        visitMotiveId: practice.visitMotiveId,
-        agendaIds: practice.agendaIds,
-        practiceId: practice.practiceId,
-        insuranceSector: "public",
-        limit: DAYS_PER_SEARCH,
-      });
+      const slots = await slotService.searchSlots(practice);
+      return { practice, slots, outcome: "searched" };
     } catch (err) {
-      if (!(err instanceof DoctolibBlockedError)) throw err;
-      logger.warn("Searches paused", { error: err.message });
-      await redisClient.setKey(PAUSE_KEY, true, PAUSE_SECONDS);
-      throw new SearchPausedError();
+      if (err instanceof SearchPausedError) return { practice, slots: [], outcome: "paused" };
+      logger.warn(`Search failed for ${practice.name}`, { error: errorMessage(err) });
+      return { practice, slots: [], outcome: "failed" };
     }
   }
 
-  // When the first days are full, Doctolib only names the next free slot. Searching once more from
-  // there finds the other slots around it.
-  async function searchSlots(practice: Practice): Promise<string[]> {
-    const searchResults = await searchFrom(practice, now());
-    const { next_slot } = searchResults;
-    const slots = pickSlots(searchResults);
-    if (slots.length > 0 || !next_slot) return slots;
-    try {
-      const nextSlots = pickSlots(await searchFrom(practice, new Date(next_slot)));
-      return nextSlots.length > 0 ? nextSlots : [next_slot];
-    } catch (err) {
-      logger.warn(`Second search failed for ${practice.name}`, { error: errorMessage(err) });
-      return [next_slot];
-    }
+  // Unlike Promise.all, this asks one practice at a time, to go easy on Doctolib.
+  async function searchSlotsInAllPractices(): Promise<SlotSearch[]> {
+    return Array.fromAsync(practices, (practice) => trySearchSlots(practice));
   }
 
-  // Returns up to 3 free slots for each practice, soonest first, asking one practice at a time.
-  // Fails when nothing was found and not every practice could be searched.
+  function toAppointments(slotSearches: SlotSearch[]): Appointment[] {
+    const nonEmptySlotSearches = slotSearches.filter(({ slots }) => slots.length > 0);
+    return nonEmptySlotSearches.map(({ practice, slots }) => ({
+      practiceName: practice.name,
+      slots,
+      url: practice.bookingUrl,
+    }));
+  }
+
+  // "No free slots" is only true when every practice could be searched.
+  function checkAllSearched(slotSearches: SlotSearch[]): void {
+    const isPaused = slotSearches.some(({ outcome }) => outcome === "paused");
+    if (isPaused) throw new SearchPausedError();
+    const failedSlotSearches = slotSearches.filter(({ outcome }) => outcome === "failed");
+    if (failedSlotSearches.length === 0) return;
+    throw new Error(
+      `Search failed for ${failedSlotSearches.length} of ${practices.length} practices`
+    );
+  }
+
   async function searchVaccinationAppointments(): Promise<Appointment[]> {
     if (practices.length === 0) throw new Error("No practices configured");
-
-    const appointments: Appointment[] = [];
-    let failed = 0;
-    for (const practice of practices) {
-      try {
-        const starts = await searchSlots(practice);
-        if (starts.length > 0) {
-          appointments.push({ practiceName: practice.name, starts, url: practice.bookingUrl });
-        }
-      } catch (err) {
-        if (err instanceof SearchPausedError) {
-          if (appointments.length === 0) throw err;
-          break;
-        }
-        failed += 1;
-        logger.warn(`Search failed for ${practice.name}`, { error: errorMessage(err) });
-      }
-    }
-    if (appointments.length === 0 && failed > 0) {
-      throw new Error(`Search failed for ${failed} of ${practices.length} practices`);
-    }
-
-    return appointments.sort((a, b) => byTime(a.starts[0], b.starts[0])).slice(0, MAX_PRACTICES);
+    const slotSearches = await searchSlotsInAllPractices();
+    const appointments = toAppointments(slotSearches);
+    if (appointments.length === 0) checkAllSearched(slotSearches);
+    return appointments.toSorted(bySoonestSlot).slice(0, MAX_PRACTICES);
   }
 
   return {

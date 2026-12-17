@@ -16,61 +16,77 @@ type JobData = Record<string, unknown>;
 type Repeat = Queue.CronRepeatOptions;
 
 const SEARCH_SCHEDULE: Repeat = { cron: `0 ${WATCH_HOURS.join(",")} * * *`, tz: TIME_ZONE };
+const HEALTH_SCHEDULE: Repeat = { cron: "* * * * *" };
 
 function createWorker(): IWorker {
   const queues: Queue.Queue[] = [];
   const maxJobsPerWorker = 1;
 
-  function createQueue(name: string, execute: (job: Queue.Job) => Promise<unknown>): Queue.Queue {
-    const queue = new Queue(name, process.env.REDIS_URL as string, {
-      defaultJobOptions: { removeOnComplete: 100, removeOnFail: 100 },
-    });
+  function logFailures(queue: Queue.Queue): void {
     queue.on("failed", (job, err) => {
-      logger.error(`Job ${job.id} in "${name}" failed`, { error: err.message });
+      logger.error(`Job ${job.id} in "${queue.name}" failed`, { error: err.message });
     });
     queue.on("error", (err) => {
-      logger.error(`Queue "${name}" error`, { error: err.message });
+      logger.error(`Queue "${queue.name}" error`, { error: err.message });
     });
+  }
+
+  function createQueue(name: string, execute: (job: Queue.Job) => Promise<void>): Queue.Queue {
+    const defaultJobOptions = { removeOnComplete: 100, removeOnFail: 100 };
+    const queue = new Queue(name, process.env.REDIS_URL as string, { defaultJobOptions });
+    logFailures(queue);
     queue.process(maxJobsPerWorker, execute);
     queues.push(queue);
     return queue;
   }
 
-  // Repeatable jobs persist in Redis. A schedule is identified by its timing and its data, so
-  // adding the current one again is a no-op; every other schedule on the queue is removed.
+  function createJobId(data: JobData): string {
+    const hash = createHash("sha1").update(JSON.stringify(data)).digest("hex");
+    return hash.slice(0, 12);
+  }
+
+  async function removeJobs(queue: Queue.Queue, jobs: Queue.JobInformation[]): Promise<void> {
+    await Promise.all(jobs.map((job) => queue.removeRepeatableByKey(job.key)));
+  }
+
+  // Schedules persist in Redis. Adding the current one again changes nothing, but one with other
+  // timing or data would keep running next to it.
   async function schedule(queue: Queue.Queue, data: JobData, repeat: Repeat): Promise<void> {
-    const jobId = createHash("sha1").update(JSON.stringify(data)).digest("hex").slice(0, 12);
+    const jobId = createJobId(data);
     await queue.add(data, { repeat, jobId });
-    for (const existing of await queue.getRepeatableJobs()) {
-      if (existing.id !== jobId || existing.cron !== repeat.cron) {
-        await queue.removeRepeatableByKey(existing.key);
-      }
-    }
+    const jobs = await queue.getRepeatableJobs();
+    const outdatedJobs = jobs.filter((job) => job.id !== jobId || job.cron !== repeat.cron);
+    await removeJobs(queue, outdatedJobs);
     logger.info(`"${queue.name}" scheduled: ${repeat.cron}`);
   }
 
   async function unschedule(queue: Queue.Queue): Promise<void> {
-    for (const existing of await queue.getRepeatableJobs()) {
-      await queue.removeRepeatableByKey(existing.key);
-    }
+    const jobs = await queue.getRepeatableJobs();
+    await removeJobs(queue, jobs);
   }
 
-  async function start(): Promise<void> {
-    const search = createAppointmentSearchProcessor({
+  async function startAppointmentSearch(): Promise<void> {
+    const processor = createAppointmentSearchProcessor({
       appointmentService,
       watchService,
       sendSlots,
       askToWatchAgain,
     });
-    const searchQueue = createQueue("appointment search", search.execute);
-    await schedule(searchQueue, {}, SEARCH_SCHEDULE);
+    const queue = createQueue("appointment search", processor.execute);
+    await schedule(queue, {}, SEARCH_SCHEDULE);
+  }
 
-    const health = createHealthCheckProcessor();
-    const healthQueue = createQueue("health check", health.execute);
+  async function startHealthCheck(): Promise<void> {
+    const processor = createHealthCheckProcessor();
+    const queue = createQueue("health check", processor.execute);
     const url = process.env.URL;
-    if (url) await schedule(healthQueue, { url: `${url}/api/health` }, { cron: "* * * * *" });
-    else await unschedule(healthQueue);
+    if (!url) return unschedule(queue);
+    await schedule(queue, { url: `${url}/api/health` }, HEALTH_SCHEDULE);
+  }
 
+  async function start(): Promise<void> {
+    await startAppointmentSearch();
+    await startHealthCheck();
     logger.info("worker ready");
   }
 

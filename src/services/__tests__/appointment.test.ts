@@ -6,7 +6,8 @@ import {
   DoctolibBlockedError,
 } from "../../clients/doctolib";
 import type { Practice } from "../../config/practices";
-import createAppointmentService, { SearchPausedError } from "../appointment";
+import createAppointmentService from "../appointment";
+import createSlotService, { SearchPausedError } from "../slot";
 
 const now = new Date("2026-12-16T09:00:00.000Z");
 
@@ -35,11 +36,14 @@ function setup(replies: Record<number, AvailabilitySearchResults | Error>) {
     return reply;
   });
   const redis = createFakeRedis();
-  const service = createAppointmentService({
+  const slotService = createSlotService({
     doctolibClient: { searchAvailabilities },
     redisClient: redis.client,
-    practices: Object.keys(replies).map((id) => practice(Number(id))),
     now: () => now,
+  });
+  const service = createAppointmentService({
+    slotService,
+    practices: Object.keys(replies).map((id) => practice(Number(id))),
   });
   return { service, searchAvailabilities, redis };
 }
@@ -67,7 +71,7 @@ describe("searchVaccinationAppointments", () => {
     expect(await service.searchVaccinationAppointments()).toEqual([
       {
         practiceName: "Praxis 1",
-        starts: ["2026-12-17T08:00:00.000+01:00"],
+        slots: ["2026-12-17T08:00:00.000+01:00"],
         url: "https://example.test/1",
       },
     ]);
@@ -108,12 +112,17 @@ describe("searchVaccinationAppointments", () => {
 
     const [appointment] = await service.searchVaccinationAppointments();
 
-    expect(appointment.starts).toEqual(expected.map(toSlot));
+    expect(appointment.slots).toEqual(expected.map(toSlot));
   });
 
   it("returns at most 3 practices", async () => {
-    const day = results([["2026-12-17T08:00:00.000+01:00"]]);
-    const { service } = setup({ 1: day, 2: day, 3: day, 4: day });
+    const searchResults = results([["2026-12-17T08:00:00.000+01:00"]]);
+    const { service } = setup({
+      1: searchResults,
+      2: searchResults,
+      3: searchResults,
+      4: searchResults,
+    });
 
     expect(await service.searchVaccinationAppointments()).toHaveLength(3);
   });
@@ -132,7 +141,7 @@ describe("searchVaccinationAppointments", () => {
       "2026-12-16T09:00:00.000Z",
       "2027-01-05T07:45:00.000Z",
     ]);
-    expect(appointment.starts).toEqual([
+    expect(appointment.slots).toEqual([
       "2027-01-05T08:45:00.000+01:00",
       "2027-01-05T11:00:00.000+01:00",
     ]);
@@ -146,7 +155,7 @@ describe("searchVaccinationAppointments", () => {
     const [appointment] = await service.searchVaccinationAppointments();
 
     expect(searchAvailabilities).toHaveBeenCalledTimes(2);
-    expect(appointment.starts).toEqual(["2027-01-05T08:45:00.000+01:00"]);
+    expect(appointment.slots).toEqual(["2027-01-05T08:45:00.000+01:00"]);
   });
 
   it.each([new Error("timeout"), new DoctolibBlockedError(429)])(
@@ -159,7 +168,7 @@ describe("searchVaccinationAppointments", () => {
 
       const [appointment] = await service.searchVaccinationAppointments();
 
-      expect(appointment.starts).toEqual(["2027-01-05T08:45:00.000+01:00"]);
+      expect(appointment.slots).toEqual(["2027-01-05T08:45:00.000+01:00"]);
     }
   );
 

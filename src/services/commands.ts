@@ -3,10 +3,10 @@ import { SEARCH_URL } from "../config/practices";
 import {
   type AppointmentService,
   appointmentService as defaultAppointmentService,
-  SearchPausedError,
 } from "./appointment";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments, formatDate, formatHours } from "./message";
+import { SearchPausedError } from "./slot";
 import {
   watchService as defaultWatchService,
   WATCH_DAYS,
@@ -20,7 +20,6 @@ export type CommandsDeps = {
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
 };
 
-// Each command returns the text to reply with.
 export interface ICommands {
   start(): Promise<string>;
   termin(chatId: string): Promise<string>;
@@ -47,21 +46,33 @@ function createCommands({
     ].join("\n\n");
   }
 
-  async function termin(chatId: string): Promise<string> {
+  // Returns false while the cooldown of an earlier search is still running.
+  async function startCooldown(chatId: string): Promise<boolean> {
     const cooldownKey = `termin-finder:cooldown:${chatId}`;
-    if (!(await redisClient.setKeyIfAbsent(cooldownKey, true, COOLDOWN_SECONDS))) {
-      return "You can search once a minute. Please try again in a moment.";
+    return redisClient.setKeyIfAbsent(cooldownKey, true, COOLDOWN_SECONDS);
+  }
+
+  async function getSearchReply(): Promise<string> {
+    const appointments = await appointmentService.searchVaccinationAppointments();
+    if (appointments.length > 0) return formatAppointments(appointments);
+    return `No free slots right now. Send /watch and I'll keep checking for ${WATCH_DAYS} days.`;
+  }
+
+  function explainFailure(err: unknown): string {
+    if (err instanceof SearchPausedError) {
+      return `Searches are paused for now. You can look on Doctolib yourself: ${SEARCH_URL}`;
     }
+    logger.error("Search failed", { error: errorMessage(err) });
+    return `The search didn't work. Please try again later, or look on Doctolib: ${SEARCH_URL}`;
+  }
+
+  async function termin(chatId: string): Promise<string> {
+    const canSearch = await startCooldown(chatId);
+    if (!canSearch) return "You can search once a minute. Please try again in a moment.";
     try {
-      const appointments = await appointmentService.searchVaccinationAppointments();
-      if (appointments.length > 0) return formatAppointments(appointments);
-      return `No free slots right now. Send /watch and I'll keep checking for ${WATCH_DAYS} days.`;
+      return await getSearchReply();
     } catch (err) {
-      if (err instanceof SearchPausedError) {
-        return `Searches are paused for now. You can look on Doctolib yourself: ${SEARCH_URL}`;
-      }
-      logger.error("Search failed", { error: errorMessage(err) });
-      return `The search didn't work. Please try again later, or look on Doctolib: ${SEARCH_URL}`;
+      return explainFailure(err);
     }
   }
 
