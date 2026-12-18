@@ -16,13 +16,15 @@ export function toConsentReply(): Reply {
   return { text, buttons };
 }
 
+export function toFindButton(checkupId: CheckupId): Button {
+  const name = preventiveServices[checkupId].name.toLowerCase();
+  return { text: `🔎 Find a ${name}`, action: `termin:${checkupId}` };
+}
+
 // Only for check-ups covered now: the bot is about what insurance pays for.
 function toCheckupButtons({ checkupId }: Coverage): Button[] {
   const name = preventiveServices[checkupId].name.toLowerCase();
-  return [
-    { text: `🔎 Find a ${name}`, action: `termin:${checkupId}` },
-    { text: `✅ I've had my ${name}`, action: `been:${checkupId}` },
-  ];
+  return [toFindButton(checkupId), { text: `✅ I've had my ${name}`, action: `been:${checkupId}` }];
 }
 
 // 🔕 for every reminder, so that one stays cancellable whatever its coverage is now.

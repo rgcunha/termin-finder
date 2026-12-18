@@ -8,7 +8,7 @@ import { watchService } from "../services/watch";
 import createAppointmentSearchProcessor from "./processors/appointment-search";
 import createHealthCheckProcessor from "./processors/health";
 import createRemindersProcessor from "./processors/reminders";
-import { HEALTH_SCHEDULE, REMINDERS_SCHEDULE, SEARCH_SCHEDULE } from "./schedules";
+import { HEALTH_SCHEDULE, REMINDERS_SCHEDULE, type Repeat, SEARCH_SCHEDULE } from "./schedules";
 
 export interface IWorker {
   start(): Promise<void>;
@@ -16,7 +16,6 @@ export interface IWorker {
 }
 
 type JobData = Record<string, unknown>;
-type Repeat = Queue.CronRepeatOptions;
 
 function createWorker(): IWorker {
   const queues: Queue.Queue[] = [];

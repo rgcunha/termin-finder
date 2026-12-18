@@ -10,6 +10,7 @@ import {
 } from "../config/preventive-services";
 import type { Appointment } from "./appointment";
 import { addCheckupButtons } from "./checkup-buttons";
+import { toFindButton } from "./checkup-overview";
 import { type Checkups, checkups as defaultCheckups } from "./checkups";
 import { commands as defaultCommands, type ICommands } from "./commands";
 import { errorMessage, logger } from "./logger";
@@ -87,8 +88,8 @@ function createBotService({
   async function sendReminder(chatId: string, checkupId: CheckupId): Promise<void> {
     const { name } = preventiveServices[checkupId];
     const text = `🔔 ${name}: public insurance covers it again. /checkups shows all your check-ups.`;
-    const button = { text: `🔎 Find a ${name.toLowerCase()}`, action: `termin:${checkupId}` };
-    await bot.telegram.sendMessage(chatId, text, { ...NO_PREVIEW, ...toKeyboard([button]) });
+    const keyboard = toKeyboard([toFindButton(checkupId)]);
+    await bot.telegram.sendMessage(chatId, text, { ...NO_PREVIEW, ...keyboard });
   }
 
   async function startWatch(ctx: Context, serviceId: ServiceId): Promise<void> {

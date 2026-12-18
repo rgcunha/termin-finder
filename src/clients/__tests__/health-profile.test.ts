@@ -67,10 +67,11 @@ describe("health profile client", () => {
     expect(await client.getCoverages(userId)).toBeNull();
   });
 
-  it("sends a profile", async () => {
-    const { client, requests } = setup(() => Response.json(profile));
+  it("sends a profile and returns the stored one", async () => {
+    const storedProfile: Profile = { ...profile, reminders: ["dentist"] };
+    const { client, requests } = setup(() => Response.json(storedProfile));
 
-    await client.updateProfile(userId, profile);
+    expect(await client.updateProfile(userId, profile)).toEqual(storedProfile);
 
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ method: "PUT", path: `/profiles/${userId}` });

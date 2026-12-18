@@ -16,7 +16,7 @@ fun ProfileDTO.toEntity(userId: String) =
         lastCheckups = lastCheckups.map { (checkupId, period) -> LastCheckup(checkupId, period) }.toSet(),
     )
 
-fun HealthProfile.toDTO(reminders: Set<CheckupId> = emptySet()) =
+fun HealthProfile.toDTO(reminders: Set<CheckupId>) =
     ProfileDTO(
         ageGroup = ageGroup,
         lastCheckups = lastCheckups.associate { it.checkupId to it.period },

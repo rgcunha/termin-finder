@@ -30,6 +30,7 @@ export function createFakeHealthProfile(coverages: Coverage[] = []) {
     async updateProfile(userId, { reminders: _reminders, ...profile }) {
       failIfDown("updateProfile");
       profiles.set(userId, profile);
+      return { ...profile, reminders: toReminders(userId) };
     },
     async delProfile(userId) {
       failIfDown("delProfile");

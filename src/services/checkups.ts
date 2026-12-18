@@ -1,4 +1,5 @@
 import {
+  type Coverage,
   client as defaultHealthProfileClient,
   HealthProfileError,
   type IClient as IHealthProfileClient,
@@ -46,19 +47,28 @@ function createCheckups({
   logger = defaultLogger,
   now = () => new Date(),
 }: CheckupsDeps = {}): Checkups {
-  async function toOverview(chatId: string): Promise<Reply> {
-    const [profile, coverages] = await Promise.all([
+  async function getOverviewData(chatId: string) {
+    return Promise.all([
       healthProfileClient.getProfile(chatId),
       healthProfileClient.getCoverages(chatId),
     ]);
+  }
+
+  function toReply(profile: Profile | null, coverages: Coverage[] | null): Reply {
     if (!profile || !coverages) return toConsentReply();
     return toOverviewReply(profile, coverages);
   }
 
-  // Reads the profile back, because the service keeps its reminders, which new answers lack.
+  async function toOverview(chatId: string): Promise<Reply> {
+    const [profile, coverages] = await getOverviewData(chatId);
+    return toReply(profile, coverages);
+  }
+
+  // The stored profile comes back with the reminders the service keeps.
   async function saveProfile(chatId: string, profile: Profile): Promise<Reply> {
-    await healthProfileClient.updateProfile(chatId, profile);
-    return toOverview(chatId);
+    const storedProfile = await healthProfileClient.updateProfile(chatId, profile);
+    const coverages = await healthProfileClient.getCoverages(chatId);
+    return toReply(storedProfile, coverages);
   }
 
   // The error's message names neither the user nor the answers, so it's safe to log.
@@ -124,11 +134,13 @@ function createCheckups({
 
   // A stale 🔔 for a check-up that is covered by now stores nothing.
   async function saveReminder(chatId: string, checkupId: CheckupId): Promise<Reply> {
-    const coverages = await healthProfileClient.getCoverages(chatId);
-    if (!coverages) return toConsentReply();
+    const [profile, coverages] = await getOverviewData(chatId);
+    if (!profile || !coverages) return toConsentReply();
     const coverage = coverages.find((candidate) => candidate.checkupId === checkupId);
-    if (coverage?.coveredFrom) await healthProfileClient.addReminder(chatId, checkupId);
-    return toOverview(chatId);
+    if (!coverage?.coveredFrom) return toOverviewReply(profile, coverages);
+    await healthProfileClient.addReminder(chatId, checkupId);
+    const reminders = [...(profile.reminders ?? []), checkupId];
+    return toOverviewReply({ ...profile, reminders }, coverages);
   }
 
   async function remind(chatId: string, checkupId: CheckupId): Promise<Reply> {

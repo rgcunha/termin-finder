@@ -36,8 +36,7 @@ class ProfileService(
         return coverageService.getCoverages(profile.ageGroup, lastCheckups)
     }
 
-    fun getReminders(profile: HealthProfile): Set<CheckupId> =
-        reminderRepository.findCheckupIds(profile.id ?: throw ProfileNotFound())
+    fun getReminders(profile: HealthProfile): Set<CheckupId> = reminderRepository.findCheckupIds(profile.requireId())
 
     fun addReminder(
         userId: String,
@@ -64,7 +63,9 @@ class ProfileService(
             .map { DueReminder(userId, it.checkupId) }
     }
 
-    private fun getProfileId(userId: String): Long = getProfile(userId).id ?: throw ProfileNotFound()
+    private fun getProfileId(userId: String): Long = getProfile(userId).requireId()
+
+    private fun HealthProfile.requireId(): Long = id ?: throw ProfileNotFound()
 
     private fun checkPeriod(
         checkupId: CheckupId,
