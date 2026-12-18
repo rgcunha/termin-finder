@@ -4,6 +4,8 @@ import { toTrends } from "../trend";
 
 type SiteWeek = {
   site?: string;
+  virusType?: AmelagRow["virusType"];
+  isBelowLimit?: boolean;
   residents?: number;
   loadBefore: number;
   load: number;
@@ -14,6 +16,8 @@ type SiteWeek = {
 // measurement on 6 Dec.
 function toSiteRows({
   site = "Berlin Ruhleben",
+  virusType = "SARS-CoV-2",
+  isBelowLimit = false,
   residents = 1000,
   loadBefore,
   load,
@@ -24,17 +28,21 @@ function toSiteRows({
   return dates.map((date, index) => ({
     site,
     date,
-    virusType: "SARS-CoV-2",
+    virusType,
     isMeasured: date === "2026-12-06",
     smoothedLoad: loads[index],
     residents,
     isLabChange: isLabChange && date === "2026-12-02",
-    isBelowLimit: false,
+    isBelowLimit,
   }));
 }
 
+function toVirusTrend(rows: AmelagRow[], virusId: string) {
+  return toTrends(rows).viruses.find((virusTrend) => virusTrend.virusId === virusId);
+}
+
 function toCovidTrend(rows: AmelagRow[]) {
-  return toTrends(rows).viruses.find(({ virusId }) => virusId === "covid");
+  return toVirusTrend(rows, "covid");
 }
 
 describe("COVID-19 trend", () => {
@@ -97,5 +105,70 @@ describe("COVID-19 trend", () => {
     }));
 
     expect(toCovidTrend(rows)).toEqual({ virusId: "covid", trend: "unknown", measuredOn: null });
+  });
+});
+
+describe("hardly detectable", () => {
+  it("says so when at least half of the plants measure below the limit", () => {
+    const rows = [
+      ...toSiteRows({ site: "A", loadBefore: 100, load: 100, isBelowLimit: true }),
+      ...toSiteRows({ site: "B", loadBefore: 100, load: 300 }),
+    ];
+
+    expect(toCovidTrend(rows)?.trend).toBe("low");
+  });
+
+  it("shows the trend when fewer than half of the plants are below the limit", () => {
+    const rows = [
+      ...toSiteRows({ site: "A", loadBefore: 100, load: 100, isBelowLimit: true }),
+      ...toSiteRows({ site: "B", loadBefore: 100, load: 300 }),
+      ...toSiteRows({ site: "C", loadBefore: 100, load: 300 }),
+    ];
+
+    expect(toCovidTrend(rows)?.trend).toBe("rising");
+  });
+});
+
+describe("flu and RSV", () => {
+  it("lists COVID-19, flu and RSV, in that order", () => {
+    const virusIds = toTrends([]).viruses.map(({ virusId }) => virusId);
+
+    expect(virusIds).toEqual(["covid", "flu", "rsv"]);
+  });
+
+  it.each([
+    ["rising", "falling", "rising"],
+    ["falling", "rising", "rising"],
+    ["steady", "falling", "steady"],
+    ["falling", "low", "falling"],
+    ["low", "low", "low"],
+  ] as const)("takes %s influenza A and %s influenza B as %s flu", (a, b, flu) => {
+    const loads = { rising: 150, falling: 50, steady: 100, low: 100 };
+    const rows = [
+      ...toSiteRows({
+        virusType: "Influenza A",
+        loadBefore: 100,
+        load: loads[a],
+        isBelowLimit: a === "low",
+      }),
+      ...toSiteRows({
+        virusType: "Influenza B",
+        loadBefore: 100,
+        load: loads[b],
+        isBelowLimit: b === "low",
+      }),
+    ];
+
+    expect(toVirusTrend(rows, "flu")?.trend).toBe(flu);
+  });
+
+  it("reads RSV from its combined type", () => {
+    const rows = toSiteRows({ virusType: "RSV A/B", loadBefore: 100, load: 50 });
+
+    expect(toVirusTrend(rows, "rsv")).toEqual({
+      virusId: "rsv",
+      trend: "falling",
+      measuredOn: "2026-12-06",
+    });
   });
 });

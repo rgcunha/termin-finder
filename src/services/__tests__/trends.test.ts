@@ -31,9 +31,14 @@ describe("trend service", () => {
 
     expect(amelagClient.getBerlinRows).toHaveBeenCalledWith("2026-11-13");
     expect(redis.ttls.get("termin-finder:trends")).toBe(8 * 24 * 60 * 60);
-    // The real data of 6 Dec 2026: SARS-CoV-2 rose about 1.9 times in a week.
+    // The real data of 6 Dec 2026: SARS-CoV-2 rose about 1.9 times in a week, influenza A
+    // about 1.4 times while B stayed below the limit, and RSV stayed below the limit.
     expect(await trendService.getTrends()).toEqual({
-      viruses: [{ virusId: "covid", trend: "rising", measuredOn: "2026-12-06" }],
+      viruses: [
+        { virusId: "covid", trend: "rising", measuredOn: "2026-12-06" },
+        { virusId: "flu", trend: "rising", measuredOn: "2026-12-06" },
+        { virusId: "rsv", trend: "low", measuredOn: "2026-12-06" },
+      ],
     });
   });
 

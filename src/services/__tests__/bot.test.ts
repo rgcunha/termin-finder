@@ -80,7 +80,8 @@ function setup() {
   };
   const trendService = { getTrends: mock(async (): Promise<Trends | null> => trends) };
   const apiRoot = telegram.apiRoot;
-  const service = createBotService({ commands, checkups, trendService, apiRoot });
+  const now = () => new Date("2026-12-18T10:00:00+01:00");
+  const service = createBotService({ commands, checkups, trendService, now, apiRoot });
   return { commands, checkups, trendService, service };
 }
 

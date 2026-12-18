@@ -4,9 +4,16 @@ import { formatDate } from "./message";
 import type { Trend, Trends, VirusId, VirusTrend } from "./trend";
 
 const NOT_READY: Reply = { text: "I don't have the virus trends yet. Please try again later." };
+// Older measurements say little about this week.
+const MAX_AGE_DAYS = 21;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-const virusNames: Record<VirusId, string> = { covid: "COVID-19" };
-const vaccinationNames: Record<VirusId, string> = { covid: "a COVID-19 vaccination" };
+const virusNames: Record<VirusId, string> = { covid: "COVID-19", flu: "Flu", rsv: "RSV" };
+const vaccinationNames: Record<VirusId, string> = {
+  covid: "a COVID-19 vaccination",
+  flu: "a flu vaccination",
+  rsv: "an RSV vaccination",
+};
 const trendLabels: Record<Trend, string> = {
   rising: "↗ rising",
   falling: "↘ falling",
@@ -14,6 +21,23 @@ const trendLabels: Record<Trend, string> = {
   low: "hardly detectable",
   unknown: "no recent data",
 };
+const SOURCE = `Source: Robert Koch Institute, AMELAG wastewater surveillance (CC BY 4.0): ${AMELAG_SOURCE_URL}`;
+// G-BA vaccination directive (Schutzimpfungs-Richtlinie), Anlage 1, in force since 29 Oct 2026;
+// checked on 18 Dec 2026.
+const COVERAGE =
+  "Public insurance covers COVID-19 and RSV vaccination from 75, flu vaccination from 60, " +
+  "and all three for some people below: https://www.g-ba.de/richtlinien/60/";
+
+function toDate(measuredOn: string): Date {
+  return new Date(`${measuredOn}T12:00:00Z`);
+}
+
+function toCurrentTrend(virusTrend: VirusTrend, now: Date): VirusTrend {
+  const { measuredOn } = virusTrend;
+  const isRecent =
+    measuredOn && now.getTime() - toDate(measuredOn).getTime() <= MAX_AGE_DAYS * DAY_MS;
+  return isRecent ? virusTrend : { ...virusTrend, trend: "unknown" };
+}
 
 // The same button as choosing the service in /termin: the bot offers a search, whatever the trend.
 function toFindButton({ virusId }: VirusTrend): Button {
@@ -27,19 +51,19 @@ function toTrendLine({ virusId, trend }: VirusTrend): string {
 function toTitle(virusTrends: VirusTrend[]): string {
   const title = "🦠 Virus trends in Berlin's wastewater";
   const measuredOn = virusTrends
-    .map((virusTrend) => virusTrend.measuredOn)
+    .map((virusTrend) => virusTrend.measuredOn ?? "")
     .toSorted()
     .at(-1);
   if (!measuredOn) return `${title}:`;
-  return `${title}, measured up to ${formatDate(new Date(`${measuredOn}T12:00:00Z`))}:`;
+  return `${title}, measured up to ${formatDate(toDate(measuredOn))}:`;
 }
 
 function toText(virusTrends: VirusTrend[]): string {
-  const source = `Source: Robert Koch Institute, AMELAG wastewater surveillance (CC BY 4.0): ${AMELAG_SOURCE_URL}`;
-  return [toTitle(virusTrends), ...virusTrends.map(toTrendLine), "", source].join("\n");
+  return [toTitle(virusTrends), ...virusTrends.map(toTrendLine), "", SOURCE, COVERAGE].join("\n");
 }
 
-export function toTrendsReply(trends: Trends | null): Reply {
+export function toTrendsReply(trends: Trends | null, now: Date): Reply {
   if (!trends) return NOT_READY;
-  return { text: toText(trends.viruses), buttons: trends.viruses.map(toFindButton) };
+  const virusTrends = trends.viruses.map((virusTrend) => toCurrentTrend(virusTrend, now));
+  return { text: toText(virusTrends), buttons: virusTrends.map(toFindButton) };
 }
