@@ -176,7 +176,7 @@ sequenceDiagram
 
 ## Tasks
 
-- [ ] **T1 – `/trends` for COVID-19, from fixture to reply:**
+- [x] **T1 – `/trends` for COVID-19, from fixture to reply:**
   - a fixture cut from the real file;
   - `toAmelagRows`;
   - `toTrends` for SARS-CoV-2 (rising, falling, steady, lab change);
@@ -220,6 +220,7 @@ sequenceDiagram
   - The trends stay in Redis for 8 days, replaced daily, not "24 hours". A failed download then still leaves the last trends.
   - The message gives the date of the latest measurement, not "the week". Plants and viruses are measured on different days.
   - What insurance covers for flu and RSV is said in `/trends`, not in the reply to their search: `/termin` gives no coverage notes for any service (the owner's choice, for consistency).
+- **The streaming client came with T1**, because the trend service needs a default client to be built. T2 adds its test against a local server. `getBerlinRows` takes the start date as `YYYY-MM-DD`, the format of the file's dates.
 - **`/watch` stops offering the general check-up and dentist,** which have no practices (AC-8): the owner's choice.
 - **Consistency fixes the owner asked for along the way** (AC-7, AC-9): practice counts on the `/termin` buttons, check-ups before vaccinations, 🔎 for every search button, COVID-19's Doctolib link in Berlin, and `/start` no longer naming only COVID-19 vaccinations.
 

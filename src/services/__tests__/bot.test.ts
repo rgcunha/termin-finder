@@ -7,6 +7,7 @@ import type { CheckupId, ServiceId } from "../../config/preventive-services";
 import createBotService from "../bot";
 import type { Answers } from "../checkup-questions";
 import type { Reply } from "../commands";
+import type { Trends } from "../trend";
 import { createFakeTelegram } from "./fake-telegram";
 
 const chatId = 7;
@@ -74,8 +75,13 @@ function setup() {
       async (_chatId: string, _checkupId: CheckupId): Promise<Reply> => ({ text: "unreminded" })
     ),
   };
-  const service = createBotService({ commands, checkups, apiRoot: telegram.apiRoot });
-  return { commands, checkups, service };
+  const trends: Trends = {
+    viruses: [{ virusId: "covid", trend: "rising", measuredOn: "2026-12-06" }],
+  };
+  const trendService = { getTrends: mock(async (): Promise<Trends | null> => trends) };
+  const apiRoot = telegram.apiRoot;
+  const service = createBotService({ commands, checkups, trendService, apiRoot });
+  return { commands, checkups, trendService, service };
 }
 
 const getMethods = () => telegram.calls.map(({ method }) => method);
@@ -107,6 +113,28 @@ describe("commands", () => {
     expect(telegram.calls).toMatchObject([
       { method: "sendMessage", payload: { chat_id: chatId, text: "checkups reply" } },
     ]);
+  });
+
+  it("answers /trends with the stored trends and a search button", async () => {
+    const { service } = setup();
+
+    await service.handleUpdate(command("/trends"));
+
+    expect(telegram.calls[0].payload.text).toContain("• COVID-19: ↗ rising");
+    expect(telegram.calls[0].payload.reply_markup).toMatchObject({
+      inline_keyboard: [
+        [{ text: "🔎 Find a COVID-19 vaccination", callback_data: "termin:covid" }],
+      ],
+    });
+  });
+
+  it("says when there are no trends yet", async () => {
+    const { service, trendService } = setup();
+    trendService.getTrends.mockImplementation(async () => null);
+
+    await service.handleUpdate(command("/trends"));
+
+    expect(telegram.calls[0].payload.text).toContain("I don't have the virus trends yet");
   });
 
   it("shows a reply's buttons below each other", async () => {

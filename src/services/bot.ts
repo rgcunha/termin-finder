@@ -16,6 +16,8 @@ import { commands as defaultCommands, type ICommands } from "./commands";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments } from "./message";
 import { getChatId, NO_PREVIEW, reply, toKeyboard } from "./telegram-reply";
+import { trendService as defaultTrendService, type TrendService } from "./trends";
+import { toTrendsReply } from "./trends-reply";
 import { WATCH_DAYS } from "./watch";
 
 export type BotService = {
@@ -30,12 +32,14 @@ export type BotService = {
 export type BotServiceDeps = {
   commands?: ICommands;
   checkups?: Omit<Checkups, "delAnswers">;
+  trendService?: Pick<TrendService, "getTrends">;
   apiRoot?: string;
 };
 
 function createBotService({
   commands = defaultCommands,
   checkups = defaultCheckups,
+  trendService = defaultTrendService,
   apiRoot = "https://api.telegram.org",
 }: BotServiceDeps = {}): BotService {
   const token = process.env.TELEGRAM_BOT_TOKEN as string;
@@ -140,6 +144,7 @@ function createBotService({
     bot.command("termin", async (ctx) => reply(ctx, await commands.termin()));
     bot.command("watch", async (ctx) => reply(ctx, await commands.watch()));
     bot.command("checkups", async (ctx) => reply(ctx, await checkups.showCheckups(getChatId(ctx))));
+    bot.command("trends", async (ctx) => reply(ctx, toTrendsReply(await trendService.getTrends())));
     bot.command("stop", async (ctx) => reply(ctx, await commands.stop(getChatId(ctx))));
   }
 
