@@ -72,6 +72,8 @@ services:
     image: health-profile-service
     environment:
       HEALTH_PROFILE_PASSWORD: ${HEALTH_PROFILE_PASSWORD:-}
+      # For a demo only: works out coverage as on this date. Remove it from .env afterwards.
+      HEALTH_PROFILE_TODAY: ${HEALTH_PROFILE_TODAY:-}
       SPRING_DATASOURCE_URL: jdbc:postgresql://health-profile-db:5432/health_profile
       SPRING_DATASOURCE_USERNAME: health_profile
       SPRING_DATASOURCE_PASSWORD: health_profile
