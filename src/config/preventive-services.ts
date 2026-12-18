@@ -1,7 +1,8 @@
-export type ServiceId = "skin" | "checkup" | "dentist" | "covid";
+// Check-ups first, then vaccinations: /termin lists them in this order.
+export type ServiceId = "skin" | "checkup" | "dentist" | "covid" | "flu" | "rsv";
 
 // The check-ups that the health profile service knows. Its CheckupId must change with this one.
-export type CheckupId = Exclude<ServiceId, "covid">;
+export type CheckupId = "skin" | "checkup" | "dentist";
 export const checkupIds: CheckupId[] = ["skin", "checkup", "dentist"];
 
 export type PreventiveService = {
@@ -31,7 +32,19 @@ export const preventiveServices: Record<ServiceId, PreventiveService> = {
     id: "covid",
     name: "COVID-19 vaccination",
     searchUrl:
-      "https://www.doctolib.de/search?insuranceSector=public&keyword=impfung-covid-19-corona&location=deutschland-6dfeaeeb-6d31-441b-9dac-c239d3d73393",
+      "https://www.doctolib.de/search?insuranceSector=public&keyword=impfung-covid-19-corona&location=berlin",
+  },
+  flu: {
+    id: "flu",
+    name: "Flu vaccination",
+    searchUrl:
+      "https://www.doctolib.de/search?insuranceSector=public&keyword=grippeimpfung&location=berlin",
+  },
+  rsv: {
+    id: "rsv",
+    name: "RSV vaccination",
+    searchUrl:
+      "https://www.doctolib.de/search?insuranceSector=public&keyword=rsv-impfung&location=berlin",
   },
 };
 

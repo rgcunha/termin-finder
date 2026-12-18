@@ -169,7 +169,7 @@ sequenceDiagram
 
 - `src/clients/amelag.ts` (new), `src/clients/__tests__/amelag.test.ts`, `src/clients/__tests__/fixtures/amelag.tsv` (new)
 - `src/services/trend.ts`, `src/services/trends.ts`, `src/services/trends-reply.ts` (new), each with a test
-- `src/services/bot.ts`, `src/services/commands.ts`, `src/config/preventive-services.ts`
+- `src/services/bot.ts`, `src/services/commands.ts`, `src/services/appointment.ts` (`countPractices`), `src/config/preventive-services.ts`
 - `src/jobs/processors/trends.ts` (new) and its test, `src/jobs/schedules.ts` and its test, `src/jobs/worker.ts` (no test; it only wires queues)
 - `docs/intents/virus-trends.md` (two points amended, see Decisions), `.env.example`, `.env.test`, `compose.yaml`, `README.md`
 
@@ -198,7 +198,7 @@ sequenceDiagram
   - the coverage line for flu and RSV, checked against the G-BA.
 
   Covers AC-1, AC-2, AC-3, AC-4. Tests: `trend.test.ts`, `trends-reply.test.ts`.
-- [ ] **T4 – Flu and RSV in `/termin`, and a consistent service list:**
+- [x] **T4 – Flu and RSV in `/termin`, and a consistent service list:**
   - the two services with Berlin Doctolib links, and COVID-19's link moved to Berlin;
   - check-ups first, then vaccinations, each button with its number of practices or "Doctolib link";
   - `CheckupId` made explicit;
