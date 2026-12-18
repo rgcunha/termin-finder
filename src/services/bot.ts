@@ -126,7 +126,9 @@ function createBotService({
 
   async function rejectButton(ctx: Context): Promise<void> {
     await ctx.answerCbQuery();
-    await reply(ctx, { text: "This button no longer works. Send /termin, /watch or /checkups." });
+    await reply(ctx, {
+      text: "This button no longer works. Send /termin, /watch, /checkups or /trends.",
+    });
   }
 
   // Service buttons are named "<action>:<service>".

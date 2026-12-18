@@ -205,12 +205,12 @@ sequenceDiagram
   - `/watch` lists only services with practices.
 
   Covers AC-7, AC-8. Tests: `commands.test.ts`, `bot.test.ts`.
-- [ ] **T5 – Docs and demo:**
+- [x] **T5 – Docs and demo:**
   - `/start` ("check-ups and vaccinations", `/trends`) and the outdated-button reply;
   - README: the command, the trend rule, the source and licence, configuration;
   - the intent amended.
 
-  👤 The owner does the demo run in Telegram. Covers AC-9. Tests: `commands.test.ts`, `bot.test.ts`.
+  👤 The owner does the demo run in Telegram (still to do when T5 was committed). Covers AC-9. Tests: `commands.test.ts`, `bot.test.ts`.
 
 ## Decisions
 

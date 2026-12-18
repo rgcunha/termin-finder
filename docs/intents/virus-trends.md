@@ -17,20 +17,20 @@ This is item 3 under "Later" in [preventive-checkups.md](preventive-checkups.md)
 
 ## Proposed outcome
 
-A user of the Telegram bot sends `/trends` and sees, for COVID-19, flu and RSV, whether the virus load in Berlin's wastewater is rising, falling or steady. The message gives the week and names the RKI as the source, with a link.
+A user of the Telegram bot sends `/trends` and sees, for COVID-19, flu and RSV, whether the virus load in Berlin's wastewater is rising, falling or steady. The message gives the date of the latest measurement, because plants and viruses are measured on different days, and names the RKI as the source, with a link. It also says what public insurance covers for each vaccination, with a link to the G-BA's directive.
 
-Under each virus is a button such as "💉 Find a flu vaccination". It works as if the user had chosen that service in `/termin`:
+Under it is a button for each virus, such as "🔎 Find a flu vaccination". It works as if the user had chosen that service in `/termin`:
 
 - **COVID-19:** free slots with booking links, as today.
-- **Flu and RSV:** a Doctolib search link, because no practices are collected for them yet. The reply says from what age public insurance covers the vaccination, with a link to the source.
+- **Flu and RSV:** a Doctolib search link for Berlin, because no practices are collected for them yet. Like every service in `/termin`, it adds no coverage note: that is in `/trends`.
 
-Flu and RSV vaccinations also appear in the `/termin` service list, with the same reply. They aren't offered in `/watch`, which needs practices to check.
+Flu and RSV vaccinations also appear in the `/termin` service list, with the same reply. Each service there says how many practices the bot searches. `/watch` lists only services with practices, so neither flu nor RSV.
 
 ### Decided
 
 - One button per virus, not one button that opens a list of vaccinations: the search sits next to the trend, one tap away.
 - Flu is one line: rising when influenza A or B is rising. Users don't choose a vaccine by type.
-- Coverage notes: RSV from 75, and from 60 for some people; flu from 60, and for some people below. COVID-19 needs no note. The exact rules are checked against STIKO and the G-BA when planning, and each keeps its source.
+- Coverage notes, in `/trends`: COVID-19 and RSV from 75, flu from 60, and all three for some people below, as in the G-BA's vaccination directive in force since 29 October 2026 (checked on 18 December 2026). The intent first said COVID-19 needed no note; the directive covers it as a standard only from 75.
 
 ### Later
 
@@ -46,7 +46,7 @@ A risk score, forecasts, numbers or charts, and regions other than Berlin.
 - **Users:** the same adults in Berlin with public insurance who use the bot. `/trends` needs no answers or consent, and stores nothing about the user, so `/stop` has nothing more to delete.
 - **Telegram bot:** a new command and its message, buttons into the search, and flu and RSV vaccinations as services in `/termin`.
 - **RKI open data:** a new external source, the AMELAG wastewater data that the RKI publishes on GitHub.
-- **Redis:** keeps the latest trends for 24 hours, so that users' requests don't each fetch the data.
+- **Redis:** keeps the latest trends, replaced by a daily job and kept for 8 days, so that no user waits for the download and a failed one still leaves the last trends.
 
 ## Constraints
 

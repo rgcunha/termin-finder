@@ -296,7 +296,7 @@ describe("check-up buttons", () => {
 
     expect(checkups.answer).not.toHaveBeenCalled();
     expect(telegram.calls[1].payload.text).toBe(
-      "This button no longer works. Send /termin, /watch or /checkups."
+      "This button no longer works. Send /termin, /watch, /checkups or /trends."
     );
   });
 });
