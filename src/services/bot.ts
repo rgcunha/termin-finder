@@ -2,7 +2,12 @@ import crypto from "node:crypto";
 import type { Handler } from "express";
 import { type Context, Markup, Telegraf } from "telegraf";
 import type { Update } from "telegraf/types";
-import { isServiceId, preventiveServices, type ServiceId } from "../config/preventive-services";
+import {
+  type CheckupId,
+  isServiceId,
+  preventiveServices,
+  type ServiceId,
+} from "../config/preventive-services";
 import type { Appointment } from "./appointment";
 import { addCheckupButtons } from "./checkup-buttons";
 import { type Checkups, checkups as defaultCheckups } from "./checkups";
@@ -18,6 +23,7 @@ export type BotService = {
   registerWebhook(): Promise<true>;
   sendSlots(chatId: string, serviceId: ServiceId, appointments: Appointment[]): Promise<void>;
   askToWatchAgain(chatId: string, serviceId: ServiceId): Promise<void>;
+  sendReminder(chatId: string, checkupId: CheckupId): Promise<void>;
 };
 
 export type BotServiceDeps = {
@@ -75,6 +81,14 @@ function createBotService({
         Markup.button.callback("No, stop", `done:${serviceId}`),
       ])
     );
+  }
+
+  // Says what insurance covers, not that the user should go.
+  async function sendReminder(chatId: string, checkupId: CheckupId): Promise<void> {
+    const { name } = preventiveServices[checkupId];
+    const text = `🔔 ${name}: public insurance covers it again. /checkups shows all your check-ups.`;
+    const button = { text: `🔎 Find a ${name.toLowerCase()}`, action: `termin:${checkupId}` };
+    await bot.telegram.sendMessage(chatId, text, { ...NO_PREVIEW, ...toKeyboard([button]) });
   }
 
   async function startWatch(ctx: Context, serviceId: ServiceId): Promise<void> {
@@ -152,6 +166,7 @@ function createBotService({
     registerWebhook,
     sendSlots,
     askToWatchAgain,
+    sendReminder,
   };
 }
 

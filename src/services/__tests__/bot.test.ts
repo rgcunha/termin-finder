@@ -297,6 +297,24 @@ describe("messages from the jobs worker", () => {
   });
 });
 
+describe("reminders from the jobs worker", () => {
+  it("says the check-up is covered again, with a search button", async () => {
+    const { service } = setup();
+
+    await service.sendReminder("7", "dentist");
+
+    const [{ method, payload }] = telegram.calls;
+    expect(method).toBe("sendMessage");
+    expect(payload.chat_id).toBe("7");
+    expect(payload.text).toBe(
+      "🔔 Dentist check-up: public insurance covers it again. /checkups shows all your check-ups."
+    );
+    expect(payload.reply_markup).toMatchObject({
+      inline_keyboard: [[{ text: "🔎 Find a dentist check-up", callback_data: "termin:dentist" }]],
+    });
+  });
+});
+
 describe("webhook", () => {
   it("answers a button press at the address registered with Telegram", async () => {
     const { service } = setup();

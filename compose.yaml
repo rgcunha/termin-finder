@@ -25,6 +25,8 @@ services:
     env_file: .env
     environment:
       REDIS_URL: redis://redis:6379
+      # For the reminders. No depends_on: watches keep running without the service.
+      HEALTH_PROFILE_URL: http://health-profile-service:3002
     depends_on:
       redis:
         condition: service_healthy

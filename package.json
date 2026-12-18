@@ -9,6 +9,7 @@
     "lint": "tsc --noEmit && biome check --error-on-warnings .",
     "prepare": "husky",
     "prod": "bun src/index.ts",
+    "reminders": "bun src/jobs/send-reminders.ts",
     "repl": "bun bin/repl.ts",
     "start": "bun --watch src/index.ts",
     "start:jobs": "bun --watch src/jobs/index.ts",
