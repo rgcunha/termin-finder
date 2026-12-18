@@ -168,7 +168,7 @@ sequenceDiagram
 
 ## Tasks
 
-- [ ] **T1 – Room for the feature** (`refactor:`): check-up buttons to `checkup-buttons.ts`, the overview to `checkup-overview.ts`, no behaviour change · covers: — · test: the existing `bot.test.ts` and `checkups.test.ts` pass unchanged, including the old-button cases
+- [x] **T1 – Room for the feature** (`refactor:`): check-up buttons to `checkup-buttons.ts`, the overview to `checkup-overview.ts`, no behaviour change · covers: — · test: the existing `bot.test.ts` and `checkups.test.ts` pass unchanged, including the old-button cases
 - [ ] **T2 – Reminders in the service**: migration, `ReminderRepository`, the converter, `RemindersController`, `reminders` in the profile `GET`, the due list · covers: AC-3, AC-4, AC-5, AC-10 · test: `RemindersControllerIntTest` (store, delete, twice, 404, 400 for `DENTIST` and `flu`, the profile `GET` lists them, a profile `PUT` keeps them, a profile `DELETE` removes them, due only when covered now with a fixed clock), `LogPrivacyIntTest` (the new routes and a 400)
 - [ ] **T3 – A chosen date**: `HEALTH_PROFILE_TODAY` in `application.properties`, `AppConfig` and `compose.yaml` · covers: AC-9 · test: `FixedDateIntTest` (`@SpringBootTest(properties = …)`: coverage as on the chosen date, the warning in the log; an invalid date stops the context)
 - [ ] **T4 – Reminder buttons**: the client's three functions and `reminders` in `Profile`, the overview's buttons and 🔔, `remind` and `unremind` · covers: AC-1, AC-2, AC-8 · test: `health-profile.test.ts`, `message.test.ts`, `checkups.test.ts` (🔔 only for "covered again from"; 🔕 for any reminder; a stale 🔔 stores nothing; set and delete; after `/stop` → consent), `bot.test.ts` (`remind:` edits the message; `remind:covid` and `unremind:toString` get the old-button reply)
@@ -176,6 +176,9 @@ sequenceDiagram
 - [ ] **T6 – Docs and demo**: README (reminders, the job, `bun run reminders`, the demo steps, `HEALTH_PROFILE_TODAY`); plan status → Done. 👤 Then the owner runs the demo steps in Telegram · covers: — · test: —
 
 ## Decisions
+
+- `getChatId` moved to `telegram-reply.ts`, which both `bot.ts` and `checkup-buttons.ts` use. The consent message moved to `checkup-overview.ts` along with the overview.
+- Tests and code are committed together, as in P01 to P03: the pre-commit hook runs `tsc`, which rejects a test for a module that doesn't exist yet.
 
 ## Cut
 

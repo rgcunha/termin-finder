@@ -2,6 +2,10 @@ import { type Context, Markup } from "telegraf";
 import type { InlineKeyboardMarkup } from "telegraf/types";
 import type { Button, Reply } from "./commands";
 
+export function getChatId(ctx: Context): string {
+  return String(ctx.chat?.id);
+}
+
 export const NO_PREVIEW = { link_preview_options: { is_disabled: true } };
 
 // One button per row.
