@@ -8,6 +8,7 @@ import {
   type AppointmentService,
   appointmentService as defaultAppointmentService,
 } from "./appointment";
+import { type Checkups, checkups as defaultCheckups } from "./checkups";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments, formatDate, formatHours } from "./message";
 import { SearchPausedError } from "./slot";
@@ -22,6 +23,7 @@ export type CommandsDeps = {
   appointmentService?: AppointmentService;
   watchService?: Pick<WatchService, "startWatch" | "stopWatch" | "stopWatches">;
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
+  checkups?: Pick<Checkups, "delAnswers">;
 };
 
 export type Button = { text: string; action: string };
@@ -43,6 +45,7 @@ function createCommands({
   appointmentService = defaultAppointmentService,
   watchService = defaultWatchService,
   redisClient = defaultRedisClient,
+  checkups = defaultCheckups,
 }: CommandsDeps = {}): ICommands {
   async function start(): Promise<Reply> {
     const text = [
@@ -50,6 +53,7 @@ function createCommands({
       [
         "/termin shows the next free slots for a service you choose",
         `/watch checks a service ${WATCH_HOURS.length} times a day for ${WATCH_DAYS} days and sends you new free slots`,
+        "/checkups shows which check-ups public insurance covers for you, and from when",
         "/stop ends all checks and deletes your data",
       ].join("\n"),
       "I never book anything: you get a link to book on Doctolib yourself.",
@@ -132,8 +136,14 @@ function createCommands({
   }
 
   async function stop(chatId: string): Promise<Reply> {
-    await watchService.stopWatches(chatId);
-    return { text: "Stopped. I no longer check for you, and your data is deleted." };
+    const [, isDeleted] = await Promise.all([
+      watchService.stopWatches(chatId),
+      checkups.delAnswers(chatId),
+    ]);
+    if (isDeleted) return { text: "Stopped. I no longer check for you, and your data is deleted." };
+    return {
+      text: "I've stopped checking for you, but I couldn't delete your check-up answers. Please send /stop again later.",
+    };
   }
 
   return {

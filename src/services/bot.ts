@@ -1,12 +1,19 @@
 import crypto from "node:crypto";
 import type { Handler } from "express";
 import { type Context, Markup, Telegraf } from "telegraf";
-import type { InlineKeyboardMarkup, Update } from "telegraf/types";
-import { isServiceId, preventiveServices, type ServiceId } from "../config/preventive-services";
+import type { Update } from "telegraf/types";
+import {
+  isCheckupId,
+  isServiceId,
+  preventiveServices,
+  type ServiceId,
+} from "../config/preventive-services";
 import type { Appointment } from "./appointment";
-import { type Button, commands as defaultCommands, type ICommands, type Reply } from "./commands";
+import { type Checkups, checkups as defaultCheckups } from "./checkups";
+import { commands as defaultCommands, type ICommands, type Reply } from "./commands";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments } from "./message";
+import { editReply, NO_PREVIEW, reply, toKeyboard } from "./telegram-reply";
 import { WATCH_DAYS } from "./watch";
 
 export type BotService = {
@@ -19,13 +26,13 @@ export type BotService = {
 
 export type BotServiceDeps = {
   commands?: ICommands;
+  checkups?: Omit<Checkups, "delAnswers">;
   apiRoot?: string;
 };
 
-const NO_PREVIEW = { link_preview_options: { is_disabled: true } };
-
 function createBotService({
   commands = defaultCommands,
+  checkups = defaultCheckups,
   apiRoot = "https://api.telegram.org",
 }: BotServiceDeps = {}): BotService {
   const token = process.env.TELEGRAM_BOT_TOKEN as string;
@@ -78,17 +85,6 @@ function createBotService({
     return String(ctx.chat?.id);
   }
 
-  function toKeyboard(buttons: Button[]): Markup.Markup<InlineKeyboardMarkup> {
-    return Markup.inlineKeyboard(
-      buttons.map(({ text, action }) => [Markup.button.callback(text, action)])
-    );
-  }
-
-  async function reply(ctx: Context, { text, buttons = [] }: Reply): Promise<void> {
-    const keyboard = buttons.length > 0 ? toKeyboard(buttons) : {};
-    await ctx.reply(text, { ...NO_PREVIEW, ...keyboard });
-  }
-
   async function startWatch(ctx: Context, serviceId: ServiceId): Promise<void> {
     await ctx.answerCbQuery();
     await reply(ctx, await commands.startWatch(getChatId(ctx), serviceId));
@@ -117,7 +113,7 @@ function createBotService({
 
   async function rejectButton(ctx: Context): Promise<void> {
     await ctx.answerCbQuery();
-    await reply(ctx, { text: "This button no longer works. Send /termin or /watch." });
+    await reply(ctx, { text: "This button no longer works. Send /termin, /watch or /checkups." });
   }
 
   // Service buttons are named "<action>:<service>".
@@ -132,10 +128,39 @@ function createBotService({
     });
   }
 
+  // Check-up buttons replace their message, so that a question can't be answered twice.
+  function onCheckupsButton(action: string, getReply: (chatId: string) => Promise<Reply>): void {
+    bot.action(action, async (ctx) => {
+      await ctx.answerCbQuery();
+      await editReply(ctx, await getReply(getChatId(ctx)));
+    });
+  }
+
+  // Answer buttons are named "ans:<answers so far>".
+  function onAnswerButton(): void {
+    bot.action(/^ans:(.+)$/, async (ctx, next) => {
+      const answers = checkups.parseAnswers(ctx.match[1]);
+      if (!answers) return next();
+      await ctx.answerCbQuery();
+      await editReply(ctx, await checkups.answer(getChatId(ctx), answers));
+    });
+  }
+
+  // "I've been" buttons are named "been:<check-up>". The overview comes as a new message.
+  function onDoneButton(): void {
+    bot.action(/^been:(.+)$/, async (ctx, next) => {
+      const checkupId = ctx.match[1];
+      if (!isCheckupId(checkupId)) return next();
+      await ctx.answerCbQuery();
+      await reply(ctx, await checkups.markDone(getChatId(ctx), checkupId));
+    });
+  }
+
   function addCommands(): void {
     bot.start(async (ctx) => reply(ctx, await commands.start()));
     bot.command("termin", async (ctx) => reply(ctx, await commands.termin()));
     bot.command("watch", async (ctx) => reply(ctx, await commands.watch()));
+    bot.command("checkups", async (ctx) => reply(ctx, await checkups.showCheckups(getChatId(ctx))));
     bot.command("stop", async (ctx) => reply(ctx, await commands.stop(getChatId(ctx))));
   }
 
@@ -144,6 +169,11 @@ function createBotService({
     onServiceButton("watch", startWatch);
     onServiceButton("again", watchAgain);
     onServiceButton("done", stopWatch);
+    onCheckupsButton("checkups:agree", () => checkups.askQuestions());
+    onCheckupsButton("checkups:decline", () => checkups.decline());
+    onCheckupsButton("checkups:change", (chatId) => checkups.changeAnswers(chatId));
+    onAnswerButton();
+    onDoneButton();
     // Also buttons of older versions, which didn't name a service.
     bot.on("callback_query", rejectButton);
   }

@@ -1,5 +1,9 @@
 export type ServiceId = "skin" | "checkup" | "dentist" | "covid";
 
+// The check-ups that the health profile service knows. Its CheckupId must change with this one.
+export type CheckupId = Exclude<ServiceId, "covid">;
+export const checkupIds: CheckupId[] = ["skin", "checkup", "dentist"];
+
 export type PreventiveService = {
   id: ServiceId;
   name: string;
@@ -34,4 +38,8 @@ export const preventiveServices: Record<ServiceId, PreventiveService> = {
 // Button data comes from outside, so it's checked before use.
 export function isServiceId(id: string): id is ServiceId {
   return Object.hasOwn(preventiveServices, id);
+}
+
+export function isCheckupId(id: string): id is CheckupId {
+  return checkupIds.includes(id as CheckupId);
 }
