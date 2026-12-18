@@ -1,6 +1,6 @@
 # 005 – Virus trends: Plan
 
-- **Status:** Approved
+- **Status:** Done
 - **Intent:** docs/intents/virus-trends.md
 - **Roadmap:** V01
 - **Timebox:** 4 hours (the intent's). Five tasks, about 3½ hours including review. If time runs out, Cut says what goes first
@@ -210,7 +210,7 @@ sequenceDiagram
   - README: the command, the trend rule, the source and licence, configuration;
   - the intent amended.
 
-  👤 The owner does the demo run in Telegram (still to do when T5 was committed). Covers AC-9. Tests: `commands.test.ts`, `bot.test.ts`.
+  👤 The owner does the demo run in Telegram (done on 18 Dec 2026: all steps worked). Covers AC-9. Tests: `commands.test.ts`, `bot.test.ts`.
 
 ## Decisions
 
