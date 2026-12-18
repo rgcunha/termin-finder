@@ -18,10 +18,26 @@ Intent: docs/intents/preventive-checkups.md
 | P02 | Kotlin health profile service with Postgres that stores, returns and deletes a user's age group and check-up dates, and says which check-ups are covered now, or from when. Includes authentication between the services, Docker Compose and CI. Its first user is P03 | lean    | —          |        |
 | P03 | `/checkups`: consent, questions, overview with a search for each covered check-up, "I've been" and "Change answers". `/stop` also deletes the answers                                                                                                                  | lean    | P01, P02   |        |
 | P04 | Reminders: users can ask for a message when a check-up is covered again. First to drop if time runs out                                                                                                                                                                | lean    | P03        |        |
+| P05 | Earlier reminders: the reminder comes 4 weeks before a check-up is covered again, says from which date an appointment counts, and its search shows only slots from that date                                                                                           | lean    | P04        |        |
 
 P01 and P02 don't depend on each other. P03 completes the demo.
+
+## M2 Virus trends
+
+Users see whether COVID-19, flu and RSV are rising in Berlin's wastewater, and can go straight to a vaccination search. Reached when `/trends` works in Telegram with the local Docker Compose setup.
+
+### Phase 2.1 Wastewater trends
+
+Intent: docs/intents/virus-trends.md
+
+| Key | Spec                                                                                                                                                                                                                                                                                                                                                                   | Profile | Depends on | Status |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------- | ------ |
+| V01 | `/trends`: the COVID-19, flu and RSV trends in Berlin's wastewater from the RKI's open AMELAG data (rising, falling or steady, with the week and the source), fetched at most once a day and kept in Redis. Each virus has a button into its vaccination search: COVID-19 shows slots, flu and RSV are new `/termin` services with a Doctolib link and a coverage note | lean    | —          |        |
+| V02 | A weekly trend message for users who ask for it, which they can end with `/stop`                                                                                                                                                                                                                                                                                       | lean    | V01        |        |
 
 ## Change log
 
 - 2026-12-17: roadmap created from `docs/intents/preventive-checkups.md`. All stubs are `lean` although they touch product rules and health data: the user's call, because of the half-day timebox and test-only data.
 - 2026-12-17: P02 becomes a health profile service that doesn't depend on Telegram. Same scope; use by other apps and FHIR are listed under "Later" in the intent.
+- 2026-12-18: P05 added, a follow-up to P04: reminders before the date, so that an appointment can be booked for the day it's covered again. `lean`, like the rest of the phase.
+- 2026-12-18: M2 Virus trends added from `docs/intents/virus-trends.md`. V01 covers COVID-19, flu and RSV in one stub: the RKI publishes them in the same data, so each extra virus costs a line, not an integration. V01 and V02 are `lean`: the intent fixes the wording rules (no medical advice).

@@ -4,7 +4,7 @@
 - **Owner:** Ruben Cunha
 - **Timebox:** half a day
 - **Profile:** lean
-- **Changes:** P01 (docs/specs/001-choose-service), P02 (docs/specs/002-health-profile-service), P03 (docs/specs/003-checkups), P04 (docs/specs/004-reminders)
+- **Changes:** P01 (docs/specs/001-choose-service), P02 (docs/specs/002-health-profile-service), P03 (docs/specs/003-checkups), P04 (docs/specs/004-reminders), P05
 - **Size:** Epic: ROADMAP.md phase 1.1 Check-ups
 
 ## Problem
@@ -45,7 +45,7 @@ In rough order:
 
 1. Vaccinations with a simple age rule in the overview, starting with flu (yearly from 60). Until then, the COVID-19 vaccination is only in `/termin`.
 2. Following up on a booked appointment: "Did you go?"
-3. Virus trends from RKI wastewater data, as an extra nudge for vaccinations.
+3. Virus trends from RKI wastewater data, as an extra nudge for vaccinations: now [virus-trends.md](virus-trends.md).
 4. The Kotlin service as a general health profile that other apps can use too, each with its own access and the user's consent.
 5. Health profiles in a FHIR-compatible format, starting with an export. [ADR 0002](../adr/0002-kotlin-health-profile-service.md) has a first mapping.
 
