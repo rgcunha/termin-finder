@@ -51,4 +51,7 @@ export function addCheckupButtons({ bot, checkups }: CheckupButtonsDeps): void {
   onAnswerButton();
   // "I've been" sends the overview as a new message.
   onCheckupIdButton("been", checkups.markDone, reply);
+  // Reminders update the overview they were pressed in.
+  onCheckupIdButton("remind", checkups.remind, editReply);
+  onCheckupIdButton("unremind", checkups.unremind, editReply);
 }

@@ -10,7 +10,11 @@ export type Period = string;
 export type Profile = {
   ageGroup: AgeGroup;
   lastCheckups: Partial<Record<CheckupId, Period>>;
+  // Returned with the profile; the service ignores it when a profile is sent.
+  reminders?: CheckupId[];
 };
+
+export type DueReminder = { userId: string; checkupId: CheckupId };
 
 export type Coverage = {
   checkupId: CheckupId;
@@ -26,6 +30,9 @@ export interface IClient {
   updateProfile(userId: string, profile: Profile): Promise<void>;
   delProfile(userId: string): Promise<void>;
   getCoverages(userId: string): Promise<Coverage[] | null>;
+  addReminder(userId: string, checkupId: CheckupId): Promise<void>;
+  delReminder(userId: string, checkupId: CheckupId): Promise<void>;
+  getDueReminders(): Promise<DueReminder[]>;
 }
 
 export type HealthProfileClientDeps = {
@@ -80,11 +87,28 @@ function createClient({
     return send<Coverage[]>("getCoverages", { url: `/profiles/${userId}/coverage` });
   }
 
+  async function addReminder(userId: string, checkupId: CheckupId): Promise<void> {
+    await send("addReminder", { method: "PUT", url: `/profiles/${userId}/reminders/${checkupId}` });
+  }
+
+  async function delReminder(userId: string, checkupId: CheckupId): Promise<void> {
+    const url = `/profiles/${userId}/reminders/${checkupId}`;
+    await send("delReminder", { method: "DELETE", url });
+  }
+
+  async function getDueReminders(): Promise<DueReminder[]> {
+    const dueReminders = await send<DueReminder[]>("getDueReminders", { url: "/reminders/due" });
+    return dueReminders ?? [];
+  }
+
   return {
     getProfile,
     updateProfile,
     delProfile,
     getCoverages,
+    addReminder,
+    delReminder,
+    getDueReminders,
   };
 }
 

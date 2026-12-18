@@ -171,7 +171,7 @@ sequenceDiagram
 - [x] **T1 – Room for the feature** (`refactor:`): check-up buttons to `checkup-buttons.ts`, the overview to `checkup-overview.ts`, no behaviour change · covers: — · test: the existing `bot.test.ts` and `checkups.test.ts` pass unchanged, including the old-button cases
 - [x] **T2 – Reminders in the service**: migration, `ReminderRepository`, the converter, `RemindersController`, `reminders` in the profile `GET`, the due list · covers: AC-3, AC-4, AC-5, AC-10 · test: `RemindersControllerIntTest` (store, delete, twice, 404, 400 for `DENTIST` and `flu`, the profile `GET` lists them, a profile `PUT` keeps them, a profile `DELETE` removes them, due only when covered now with a fixed clock), `LogPrivacyIntTest` (the new routes and a 400)
 - [x] **T3 – A chosen date**: `HEALTH_PROFILE_TODAY` in `application.properties`, `AppConfig` and `compose.yaml` · covers: AC-9 · test: `FixedDateIntTest` (`@SpringBootTest(properties = …)`: coverage as on the chosen date, the warning in the log; an invalid date makes the `clock` bean throw, which stops startup; the warning and the invalid date are tested on `AppConfig` directly, because the context logs at startup, before a test's output capture)
-- [ ] **T4 – Reminder buttons**: the client's three functions and `reminders` in `Profile`, the overview's buttons and 🔔, `remind` and `unremind` · covers: AC-1, AC-2, AC-8 · test: `health-profile.test.ts`, `message.test.ts`, `checkups.test.ts` (🔔 only for "covered again from"; 🔕 for any reminder; a stale 🔔 stores nothing; set and delete; after `/stop` → consent), `bot.test.ts` (`remind:` edits the message; `remind:covid` and `unremind:toString` get the old-button reply)
+- [x] **T4 – Reminder buttons**: the client's three functions and `reminders` in `Profile`, the overview's buttons and 🔔, `remind` and `unremind` · covers: AC-1, AC-2, AC-8 · test: `health-profile.test.ts`, `message.test.ts`, `checkups.test.ts` (🔔 only for "covered again from"; 🔕 for any reminder; a stale 🔔 stores nothing; set and delete; after `/stop` → consent), `bot.test.ts` (`remind:` edits the message; `remind:covid` and `unremind:toString` get the old-button reply)
 - [ ] **T5 – Reminder job**: the processor, `sendReminder`, the queue and schedule, `send-reminders.ts`, the script, the approval gate, `HEALTH_PROFILE_URL` for the worker · covers: AC-6, AC-7, AC-9 · test: `reminders.test.ts` (sent, then deleted; blocked (403) or no chat (400) → deleted; another failure → kept, and the next one still sent; delete fails after a send → logged, the job goes on; service down → the job fails; log output without IDs), `bot.test.ts` (`sendReminder` text and button)
 - [ ] **T6 – Docs and demo**: README (reminders, the job, `bun run reminders`, the demo steps, `HEALTH_PROFILE_TODAY`); plan status → Done. 👤 Then the owner runs the demo steps in Telegram · covers: — · test: —
 
@@ -181,6 +181,9 @@ sequenceDiagram
 - Tests and code are committed together, as in P01 to P03: the pre-commit hook runs `tsc`, which rejects a test for a module that doesn't exist yet.
 
 - A `Converter<String, CheckupId>` registered with Spring MVC wasn't used for the path: Spring's own name matching still accepted `DENTIST`. Converting in the controller is explicit and tested.
+
+- After saving answers, the overview reads the profile back again, which P03's cleanup had removed: new answers carry no reminders, and the service keeps them, so only the stored profile shows them.
+- `remind` checks the coverage, not the profile, to decide: a missing profile also means no coverage, which shows the consent message.
 
 ## Cut
 

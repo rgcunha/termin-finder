@@ -186,6 +186,7 @@ describe("overview buttons", () => {
       { text: "✅ I've had my general check-up", action: "been:checkup" },
       { text: "🔎 Find a dentist check-up", action: "termin:dentist" },
       { text: "✅ I've had my dentist check-up", action: "been:dentist" },
+      { text: "🔔 Remind me when the skin cancer screening is covered", action: "remind:skin" },
       { text: "Change answers", action: "checkups:change" },
     ]);
   });
@@ -241,6 +242,88 @@ describe("overview buttons", () => {
 
       expect(text).toContain("I store your age group");
       expect(healthProfile.profiles.size).toBe(0);
+    }
+  );
+});
+
+describe("reminders", () => {
+  function toActions(reply: { buttons?: { action: string }[] }): string[] {
+    return (reply.buttons ?? []).map(({ action }) => action);
+  }
+
+  it("stores a reminder and shows it in the overview", async () => {
+    const { checkups, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, profile);
+
+    const overview = await checkups.remind(chatId, "skin");
+
+    expect(healthProfile.reminders.get(chatId)).toEqual(new Set(["skin"]));
+    expect(overview.text).toContain("• Skin cancer screening: covered again from 2027 🔔");
+    expect(toActions(overview)).toContain("unremind:skin");
+    expect(toActions(overview)).not.toContain("remind:skin");
+  });
+
+  it("deletes a reminder", async () => {
+    const { checkups, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, profile);
+    await checkups.remind(chatId, "skin");
+
+    const overview = await checkups.unremind(chatId, "skin");
+
+    expect(healthProfile.reminders.get(chatId)?.size).toBe(0);
+    expect(toActions(overview)).toContain("remind:skin");
+  });
+
+  it("stores nothing for a check-up that is covered by now, as from an old overview", async () => {
+    const { checkups, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, profile);
+
+    const overview = await checkups.remind(chatId, "dentist");
+
+    expect(healthProfile.reminders.has(chatId)).toBe(false);
+    expect(overview.text).toContain("🩺 What public insurance covers for you");
+  });
+
+  it("offers no reminder for a check-up covered from an age", async () => {
+    const fromAge = { ...coverages[0], coveredFrom: null, coveredFromAge: 35 };
+    const { checkups, healthProfile } = setup({ storedCoverages: [fromAge] });
+    healthProfile.profiles.set(chatId, profile);
+
+    expect(toActions(await checkups.showCheckups(chatId))).toEqual(["checkups:change"]);
+    await checkups.remind(chatId, "skin");
+    expect(healthProfile.reminders.has(chatId)).toBe(false);
+  });
+
+  it("keeps a reminder cancellable when its check-up is covered now", async () => {
+    const { checkups, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, profile);
+    healthProfile.reminders.set(chatId, new Set(["dentist"]));
+
+    expect(toActions(await checkups.showCheckups(chatId))).toContain("unremind:dentist");
+  });
+
+  it("keeps the reminders in the overview after new answers", async () => {
+    const { checkups, healthProfile } = setup();
+    healthProfile.profiles.set(chatId, profile);
+    await checkups.remind(chatId, "skin");
+
+    const overview = await checkups.answer(chatId, toAnswers(checkups, "35-59.2025.-.2026-H2"));
+
+    expect(toActions(overview)).toContain("unremind:skin");
+  });
+
+  it.each([
+    ["🔔", (checkups: Checkups) => checkups.remind(chatId, "skin")],
+    ["🔕", (checkups: Checkups) => checkups.unremind(chatId, "skin")],
+  ])(
+    "asks for consent after /stop when %s is pressed, and stores nothing",
+    async (_name, press) => {
+      const { checkups, healthProfile } = setup();
+
+      const { text } = await press(checkups);
+
+      expect(text).toContain("I store your age group");
+      expect(healthProfile.reminders.size).toBe(0);
     }
   );
 });

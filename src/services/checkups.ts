@@ -26,6 +26,8 @@ export type Checkups = {
   answer(chatId: string, answers: Answers): Promise<Reply>;
   changeAnswers(chatId: string): Promise<Reply>;
   markDone(chatId: string, checkupId: CheckupId): Promise<Reply>;
+  remind(chatId: string, checkupId: CheckupId): Promise<Reply>;
+  unremind(chatId: string, checkupId: CheckupId): Promise<Reply>;
   delAnswers(chatId: string): Promise<boolean>;
 };
 
@@ -53,12 +55,10 @@ function createCheckups({
     return toOverviewReply(profile, coverages);
   }
 
-  // Shows the overview of the profile just stored, without reading it back.
+  // Reads the profile back, because the service keeps its reminders, which new answers lack.
   async function saveProfile(chatId: string, profile: Profile): Promise<Reply> {
     await healthProfileClient.updateProfile(chatId, profile);
-    const coverages = await healthProfileClient.getCoverages(chatId);
-    if (!coverages) return toConsentReply();
-    return toOverviewReply(profile, coverages);
+    return toOverview(chatId);
   }
 
   // The error's message names neither the user nor the answers, so it's safe to log.
@@ -122,6 +122,28 @@ function createCheckups({
     return withService(() => saveCheckup(chatId, checkupId));
   }
 
+  // A stale 🔔 for a check-up that is covered by now stores nothing.
+  async function saveReminder(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    const coverages = await healthProfileClient.getCoverages(chatId);
+    if (!coverages) return toConsentReply();
+    const coverage = coverages.find((candidate) => candidate.checkupId === checkupId);
+    if (coverage?.coveredFrom) await healthProfileClient.addReminder(chatId, checkupId);
+    return toOverview(chatId);
+  }
+
+  async function remind(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    return withService(() => saveReminder(chatId, checkupId));
+  }
+
+  async function delReminder(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    await healthProfileClient.delReminder(chatId, checkupId);
+    return toOverview(chatId);
+  }
+
+  async function unremind(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    return withService(() => delReminder(chatId, checkupId));
+  }
+
   // Returns false when the answers are still stored, so that /stop can say so.
   async function delAnswers(chatId: string): Promise<boolean> {
     try {
@@ -141,6 +163,8 @@ function createCheckups({
     answer,
     changeAnswers,
     markDone,
+    remind,
+    unremind,
     delAnswers,
   };
 }

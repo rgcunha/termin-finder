@@ -1,5 +1,9 @@
 import type { AgeGroup, Coverage, Period } from "../clients/health-profile";
-import { type PreventiveService, preventiveServices } from "../config/preventive-services";
+import {
+  type CheckupId,
+  type PreventiveService,
+  preventiveServices,
+} from "../config/preventive-services";
 import type { Appointment } from "./appointment";
 import { TIME_ZONE } from "./watch";
 
@@ -70,10 +74,17 @@ function formatSource({ checkupId, sourceUrl, sourceCheckedOn }: Coverage): stri
   return `• ${preventiveServices[checkupId].name}, checked on ${checkedOn}: ${sourceUrl}`;
 }
 
-export function formatCoverages(ageGroup: AgeGroup, coverages: Coverage[]): string {
-  const coverageLines = coverages.map(
-    (coverage) => `• ${preventiveServices[coverage.checkupId].name}: ${formatCoverage(coverage)}`
-  );
+function formatCoverageLine(coverage: Coverage, reminders: CheckupId[]): string {
+  const line = `• ${preventiveServices[coverage.checkupId].name}: ${formatCoverage(coverage)}`;
+  return reminders.includes(coverage.checkupId) ? `${line} 🔔` : line;
+}
+
+export function formatCoverages(
+  ageGroup: AgeGroup,
+  coverages: Coverage[],
+  reminders: CheckupId[] = []
+): string {
+  const coverageLines = coverages.map((coverage) => formatCoverageLine(coverage, reminders));
   return [
     `🩺 What public insurance covers for you, age ${ageGroupNames[ageGroup]}:`,
     coverageLines.join("\n"),

@@ -67,6 +67,12 @@ function setup() {
     markDone: mock(
       async (_chatId: string, _checkupId: CheckupId): Promise<Reply> => ({ text: "overview" })
     ),
+    remind: mock(
+      async (_chatId: string, _checkupId: CheckupId): Promise<Reply> => ({ text: "reminded" })
+    ),
+    unremind: mock(
+      async (_chatId: string, _checkupId: CheckupId): Promise<Reply> => ({ text: "unreminded" })
+    ),
   };
   const service = createBotService({ commands, checkups, apiRoot: telegram.apiRoot });
   return { commands, checkups, service };
@@ -210,6 +216,8 @@ describe("check-up buttons", () => {
     ["checkups:agree", "How old are you?"],
     ["checkups:decline", "declined"],
     ["checkups:change", "How old are you?"],
+    ["remind:skin", "reminded"],
+    ["unremind:dentist", "unreminded"],
     ["ans:35-59", "next question"],
   ])("answers %s by replacing the message", async (action, text) => {
     const { service } = setup();
@@ -238,14 +246,19 @@ describe("check-up buttons", () => {
     expect(getMethods()).toEqual(["answerCallbackQuery", "sendMessage"]);
   });
 
-  it.each(["been:covid", "been:toString"])("says that %s no longer works", async (action) => {
-    const { service, checkups } = setup();
+  it.each(["been:covid", "been:toString", "remind:covid", "unremind:toString"])(
+    "says that %s no longer works",
+    async (action) => {
+      const { service, checkups } = setup();
 
-    await service.handleUpdate(press(action));
+      await service.handleUpdate(press(action));
 
-    expect(checkups.markDone).not.toHaveBeenCalled();
-    expect(telegram.calls[1].payload.text).toContain("no longer works");
-  });
+      expect(checkups.markDone).not.toHaveBeenCalled();
+      expect(checkups.remind).not.toHaveBeenCalled();
+      expect(checkups.unremind).not.toHaveBeenCalled();
+      expect(telegram.calls[1].payload.text).toContain("no longer works");
+    }
+  );
 
   it("says that answers the bot didn't send no longer work", async () => {
     const { service, checkups } = setup();
