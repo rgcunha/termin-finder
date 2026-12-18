@@ -1,8 +1,8 @@
-import { type AgeGroup, ageGroups, type Period, type Profile } from "../clients/health-profile";
-import { type CheckupId, checkupIds, preventiveServices } from "../config/preventive-services";
-import type { Button, Reply } from "./commands";
-import { ageGroupNames } from "./message";
-import { TIME_ZONE } from "./watch";
+import { type AgeGroup, ageGroups, type Period, type Profile } from "../../clients/health-profile";
+import { type CheckupId, checkupIds, preventiveServices } from "../../config/preventive-services";
+import { TIME_ZONE } from "../../config/time-zone";
+import { ageGroupNames } from "../message";
+import type { Button, Reply } from "../reply";
 
 // The answers so far: the age group, then a period or null for each check-up in `checkupIds`.
 // Buttons carry them as text, such as "35-59.2025.-", so nothing is stored before the last one.

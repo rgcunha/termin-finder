@@ -1,7 +1,7 @@
-import type { Coverage, Profile } from "../clients/health-profile";
-import { type CheckupId, isCheckupId, preventiveServices } from "../config/preventive-services";
-import type { Button, Reply } from "./commands";
-import { formatCoverages } from "./message";
+import type { Coverage, Profile } from "../../clients/health-profile";
+import { type CheckupId, isCheckupId, preventiveServices } from "../../config/preventive-services";
+import { formatCoverages } from "../message";
+import type { Button, Reply } from "../reply";
 
 export function toConsentReply(): Reply {
   const text = [

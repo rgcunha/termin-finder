@@ -3,10 +3,10 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import type { Update } from "telegraf/types";
-import type { CheckupId, ServiceId } from "../../config/preventive-services";
-import createBotService from "../bot";
-import type { Answers } from "../checkup-questions";
-import type { Reply } from "../commands";
+import type { CheckupId, ServiceId } from "../../../config/preventive-services";
+import type { Answers } from "../../checkups/questions";
+import type { Reply } from "../../reply";
+import createBotService from "..";
 import { createFakeTelegram } from "./fake-telegram";
 
 const chatId = 7;

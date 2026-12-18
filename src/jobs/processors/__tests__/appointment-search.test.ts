@@ -2,9 +2,9 @@ import { describe, expect, it, mock } from "bun:test";
 import type Queue from "bull";
 import { createFakeRedis } from "../../../clients/__tests__/fake-redis";
 import type { ServiceId } from "../../../config/preventive-services";
-import type { Appointment } from "../../../services/appointment";
-import { SearchPausedError } from "../../../services/slot";
-import createWatchService from "../../../services/watch";
+import type { Appointment } from "../../../services/appointments/appointment";
+import { SearchPausedError } from "../../../services/appointments/slot";
+import createWatchService from "../../../services/appointments/watch";
 import createAppointmentSearchProcessor from "../appointment-search";
 
 const job = { id: "1" } as Queue.Job;

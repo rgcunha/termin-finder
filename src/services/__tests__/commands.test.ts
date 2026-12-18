@@ -2,12 +2,12 @@ import { describe, expect, it, mock } from "bun:test";
 import { createFakeHealthProfile } from "../../clients/__tests__/fake-health-profile";
 import { createFakeRedis } from "../../clients/__tests__/fake-redis";
 import { preventiveServices, type ServiceId } from "../../config/preventive-services";
-import type { Appointment } from "../appointment";
+import type { Appointment } from "../appointments/appointment";
+import { SearchPausedError } from "../appointments/slot";
+import createWatchService from "../appointments/watch";
 import createCheckups from "../checkups";
 import createCommands from "../commands";
-import { SearchPausedError } from "../slot";
-import type { Trends } from "../trend";
-import createWatchService from "../watch";
+import type { Trends } from "../trends/trend";
 
 const chatId = "1";
 const appointment: Appointment = {

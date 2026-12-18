@@ -1,5 +1,6 @@
 import type Queue from "bull";
-import { TIME_ZONE, WATCH_HOURS } from "../services/watch";
+import { TIME_ZONE } from "../config/time-zone";
+import { WATCH_HOURS } from "../services/appointments/watch";
 
 export type Repeat = Queue.CronRepeatOptions;
 

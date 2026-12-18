@@ -7,16 +7,16 @@ import {
   isServiceId,
   preventiveServices,
   type ServiceId,
-} from "../config/preventive-services";
-import type { Appointment } from "./appointment";
+} from "../../config/preventive-services";
+import type { Appointment } from "../appointments/appointment";
+import { WATCH_DAYS } from "../appointments/watch";
+import { type Checkups, checkups as defaultCheckups } from "../checkups";
+import { toFindButton } from "../checkups/overview";
+import { commands as defaultCommands, type ICommands } from "../commands";
+import { errorMessage, logger } from "../logger";
+import { formatAppointments } from "../message";
 import { addCheckupButtons } from "./checkup-buttons";
-import { toFindButton } from "./checkup-overview";
-import { type Checkups, checkups as defaultCheckups } from "./checkups";
-import { commands as defaultCommands, type ICommands } from "./commands";
-import { errorMessage, logger } from "./logger";
-import { formatAppointments } from "./message";
 import { getChatId, NO_PREVIEW, reply, toKeyboard } from "./telegram-reply";
-import { WATCH_DAYS } from "./watch";
 
 export type BotService = {
   handleWebhook(): Handler;

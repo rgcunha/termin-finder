@@ -1,5 +1,5 @@
-import { client as defaultRedisClient, type IClient as IRedisClient } from "../clients/redis";
-import { preventiveServices, type ServiceId } from "../config/preventive-services";
+import { client as defaultRedisClient, type IClient as IRedisClient } from "../../clients/redis";
+import { preventiveServices, type ServiceId } from "../../config/preventive-services";
 
 export type Watch = {
   chatId: string;
@@ -22,7 +22,6 @@ export type WatchServiceDeps = {
   now?: () => Date;
 };
 
-export const TIME_ZONE = "Europe/Berlin";
 export const WATCH_HOURS = [9, 13, 18];
 export const WATCH_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;

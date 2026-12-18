@@ -1,8 +1,8 @@
 import type Queue from "bull";
 import type { ServiceId } from "../../config/preventive-services";
-import type { Appointment, AppointmentService } from "../../services/appointment";
+import type { Appointment, AppointmentService } from "../../services/appointments/appointment";
+import type { Watch, WatchService } from "../../services/appointments/watch";
 import { errorMessage, logger } from "../../services/logger";
-import type { Watch, WatchService } from "../../services/watch";
 
 export type AppointmentSearchDeps = {
   appointmentService: Pick<AppointmentService, "searchAppointments">;

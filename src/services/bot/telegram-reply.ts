@@ -1,6 +1,6 @@
 import { type Context, Markup } from "telegraf";
 import type { InlineKeyboardMarkup } from "telegraf/types";
-import type { Button, Reply } from "./commands";
+import type { Button, Reply } from "../reply";
 
 export function getChatId(ctx: Context): string {
   return String(ctx.chat?.id);

@@ -1,5 +1,5 @@
-import type { AmelagRow, VirusType } from "../clients/amelag";
-import type { ServiceId } from "../config/preventive-services";
+import type { AmelagRow, VirusType } from "../../clients/amelag";
+import type { ServiceId } from "../../config/preventive-services";
 
 // Each virus has a vaccination service of the same ID, which its search button opens.
 export type VirusId = Extract<ServiceId, "covid" | "flu" | "rsv">;

@@ -1,10 +1,10 @@
 import { describe, expect, it, mock } from "bun:test";
-import { createFakeRedis } from "../../clients/__tests__/fake-redis";
-import { toAmelagRows } from "../../clients/amelag";
-import createTrendService from "../trends";
+import { createFakeRedis } from "../../../clients/__tests__/fake-redis";
+import { toAmelagRows } from "../../../clients/amelag";
+import createTrendService from "..";
 
 const fixtureLines = (
-  await Bun.file(`${import.meta.dir}/../../clients/__tests__/fixtures/amelag.tsv`).text()
+  await Bun.file(`${import.meta.dir}/../../../clients/__tests__/fixtures/amelag.tsv`).text()
 ).split("\n");
 
 function setup() {

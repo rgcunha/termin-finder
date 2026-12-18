@@ -7,7 +7,7 @@ import {
   toCurrentYear,
   toNextQuestion,
   toProfile,
-} from "../checkup-questions";
+} from "../questions";
 
 const now = new Date("2026-12-18T10:00:00.000Z");
 // 31 December in UTC, but already New Year in Berlin.
