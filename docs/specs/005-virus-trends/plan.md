@@ -22,7 +22,7 @@
   - steady otherwise.
 
   Flu SHALL take the stronger of its two types, in the order rising, steady, falling, hardly detectable. So flu is rising when influenza A or B is rising, as the intent decided.
-- AC-3: WHEN at least half of Berlin's plants report their latest measurement of a type below the limit of quantification (`unter_bg` `ja`) THE trend of that type SHALL be "hardly detectable".
+- AC-3: WHEN at least half of Berlin's plants with a usable week (AC-2) report their latest measurement of a type below the limit of quantification (`unter_bg` `ja`) THE trend of that type SHALL be "hardly detectable".
 - AC-4: WHEN a virus's latest measurement in Berlin is more than 21 days old at the time the bot replies THE trend SHALL be "no recent data".
 - AC-5: WHEN no trends are stored THE bot SHALL say it doesn't have them yet and to try again later, without buttons.
 - AC-6: Every day at 07:00 Berlin time, and once when the worker starts without stored trends, THE worker SHALL:
@@ -88,15 +88,15 @@ sequenceDiagram
 
 ### Data
 
-- **`src/clients/amelag.ts`** (`createAmelagClient({ url })`):
-  - `getBerlinRows(since: Date): Promise<AmelagRow[]>`.
+- **`src/clients/amelag.ts`** (`createClient({ url })`, like the other clients):
+  - `getBerlinRows(since: string): Promise<AmelagRow[]>`, `since` as `YYYY-MM-DD`.
   - It streams the file with `fetch` and parses it line by line with `toAmelagRows`, so the 60 MB are never held in memory at once.
   - It keeps a row only when:
     - its `bundesland` is `BE`;
     - its `typ` is one of the four types;
     - its `datum` is on or after `since`.
   - **Columns** are found by header name. A missing column is an error.
-  - `AmelagRow = { site, date, isMeasured, smoothedLoad, residents, isLabChange, isBelowLimit, type }`. `NA` becomes `false` or `null`.
+  - `AmelagRow = { site, date, isMeasured, smoothedLoad, residents, isLabChange, isBelowLimit, virusType }`. `NA` becomes `false` or `null`, and a plant whose population is `NA` is left out.
   - **URL:** `AMELAG_URL`, by default `https://raw.githubusercontent.com/robert-koch-institut/Abwassersurveillance_AMELAG/main/amelag_einzelstandorte.tsv`. This serves the TSV itself, not a Git LFS pointer; checked on 18 Dec. `.env.test` sets a closed port, as for Doctolib.
   - Timeout 120 s. Its errors name only the status.
 - **`src/services/trend.ts`**:
@@ -171,7 +171,7 @@ sequenceDiagram
 - `src/services/trend.ts`, `src/services/trends.ts`, `src/services/trends-reply.ts` (new), each with a test
 - `src/services/bot.ts`, `src/services/commands.ts`, `src/services/appointment.ts` (`countPractices`), `src/config/preventive-services.ts`
 - `src/jobs/processors/trends.ts` (new) and its test, `src/jobs/schedules.ts` and its test, `src/jobs/worker.ts` (no test; it only wires queues)
-- `docs/intents/virus-trends.md` (two points amended, see Decisions), `.env.example`, `.env.test`, `compose.yaml`, `README.md`
+- `docs/intents/virus-trends.md` (amended, see Decisions), `.env.example`, `.env.test`, `compose.yaml`, `README.md`
 
 ## Tasks
 
@@ -195,7 +195,7 @@ sequenceDiagram
   - "hardly detectable";
   - "no recent data" when the bot replies;
   - all three lines and buttons;
-  - the coverage line for flu and RSV, checked against the G-BA.
+  - the coverage line for all three vaccinations, checked against the G-BA.
 
   Covers AC-1, AC-2, AC-3, AC-4. Tests: `trend.test.ts`, `trends-reply.test.ts`.
 - [x] **T4 – Flu and RSV in `/termin`, and a consistent service list:**
@@ -217,12 +217,14 @@ sequenceDiagram
 - **Four points of the intent change with this plan.** All are amended in T5:
   - The trends stay in Redis for 8 days, replaced daily, not "24 hours". A failed download then still leaves the last trends.
   - The message gives the date of the latest measurement, not "the week". Plants and viruses are measured on different days.
-  - What insurance covers for flu and RSV is said in `/trends`, not in the reply to their search: `/termin` gives no coverage notes for any service (the owner's choice, for consistency).
+  - What insurance covers for the vaccinations is said in `/trends`, not in the reply to their search: `/termin` gives no coverage notes for any service (the owner's choice, for consistency). COVID-19 gets a note too (see below).
+  - `/termin` shows each service's number of practices, and `/watch` lists only services with practices.
 - **The streaming client came with T1**, because the trend service needs a default client to be built. T2 adds its test against a local server. `getBerlinRows` takes the start date as `YYYY-MM-DD`, the format of the file's dates.
 - **No `updateTrendsIfMissing`:** at start, the worker queues one job when `getTrends()` returns nothing, so that this run gets the queue's retries too. `getTrends` returning null is tested in the trend service; the worker only wires it.
 - **The run against the real file** (T2, 18 Dec) took 8.5 s and 8 MB of heap. It kept 288 Berlin rows from 13 Nov, and found COVID-19 rising, measured up to 6 Dec.
 - **COVID-19 gets a coverage note too** (T3): the G-BA's directive in force since 29 Oct 2026 covers COVID-19 vaccination as a standard vaccination from 75, and below that only for some people. The intent and the plan had assumed it was covered for every adult. The line in `/trends` now names all three vaccinations; the intent is amended in T5.
 - **`toTrendsReply` takes `now`**, and `bot.ts` gains a `now` dependency, so that the 21-day rule is tested with a fixed date.
+- **The 21-day rule counts Berlin calendar days**, so a reply doesn't change with the hour (found by the acceptance verifier).
 - **`/watch` stops offering the general check-up and dentist,** which have no practices (AC-8): the owner's choice.
 - **Consistency fixes the owner asked for along the way** (AC-7, AC-9): practice counts on the `/termin` buttons, check-ups before vaccinations, 🔎 for every search button, COVID-19's Doctolib link in Berlin, and `/start` no longer naming only COVID-19 vaccinations.
 

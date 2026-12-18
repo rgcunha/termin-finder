@@ -45,11 +45,13 @@ describe("trend service", () => {
   it("keeps the trends stored before when the download fails", async () => {
     const { trendService, amelagClient } = setup();
     await trendService.updateTrends();
+    const storedTrends = await trendService.getTrends();
     amelagClient.getBerlinRows.mockImplementation(async () => {
       throw new Error("AMELAG download failed with status 503");
     });
 
-    expect(trendService.updateTrends()).rejects.toThrow("503");
-    expect(await trendService.getTrends()).not.toBeNull();
+    await expect(trendService.updateTrends()).rejects.toThrow("503");
+    expect(storedTrends).not.toBeNull();
+    expect(await trendService.getTrends()).toEqual(storedTrends);
   });
 });

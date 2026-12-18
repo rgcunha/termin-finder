@@ -61,11 +61,14 @@ describe("trends reply", () => {
     expect(text).toContain("• Flu: ↗ rising");
   });
 
-  it("still shows a trend measured 21 days ago", () => {
-    const { text } = toTrendsReply(withCovid({ measuredOn: "2026-11-27" }), now);
+  it.each(["2026-12-18T00:30:00+01:00", "2026-12-18T23:30:00+01:00"])(
+    "still shows a trend measured 21 days ago, at %s",
+    (time) => {
+      const { text } = toTrendsReply(withCovid({ measuredOn: "2026-11-27" }), new Date(time));
 
-    expect(text).toContain("• COVID-19: ↗ rising");
-  });
+      expect(text).toContain("• COVID-19: ↗ rising");
+    }
+  );
 
   it("says when there are no trends yet, without buttons", () => {
     expect(toTrendsReply(null, now)).toEqual({

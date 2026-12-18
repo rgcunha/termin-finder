@@ -70,7 +70,7 @@ describe("AMELAG rows", () => {
   it("fails when a column is missing", async () => {
     const lines = ["standort\tbundesland\tdatum", "Berlin Ruhleben\tBE\t2026-12-02"];
 
-    expect(toAmelagRows(lines, "2026-12-01")).rejects.toThrow('no column "viruslast"');
+    await expect(toAmelagRows(lines, "2026-12-01")).rejects.toThrow('no column "viruslast"');
   });
 });
 
@@ -116,7 +116,7 @@ describe("AMELAG download", () => {
   it("fails with the status when the file can't be downloaded", async () => {
     const { url } = serve(503);
 
-    expect(createClient({ url }).getBerlinRows("2026-11-29")).rejects.toThrow(
+    await expect(createClient({ url }).getBerlinRows("2026-11-29")).rejects.toThrow(
       "AMELAG download failed with status 503"
     );
   });

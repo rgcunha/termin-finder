@@ -2,6 +2,7 @@ import { AMELAG_SOURCE_URL } from "../clients/amelag";
 import type { Button, Reply } from "./commands";
 import { formatDate } from "./message";
 import type { Trend, Trends, VirusId, VirusTrend } from "./trend";
+import { TIME_ZONE } from "./watch";
 
 const NOT_READY: Reply = { text: "I don't have the virus trends yet. Please try again later." };
 // Older measurements say little about this week.
@@ -32,10 +33,15 @@ function toDate(measuredOn: string): Date {
   return new Date(`${measuredOn}T12:00:00Z`);
 }
 
+// Counts Berlin calendar days, so the answer doesn't depend on the hour of the reply.
+function toDaysSince(measuredOn: string, now: Date): number {
+  const today = now.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
+  return (toDate(today).getTime() - toDate(measuredOn).getTime()) / DAY_MS;
+}
+
 function toCurrentTrend(virusTrend: VirusTrend, now: Date): VirusTrend {
   const { measuredOn } = virusTrend;
-  const isRecent =
-    measuredOn && now.getTime() - toDate(measuredOn).getTime() <= MAX_AGE_DAYS * DAY_MS;
+  const isRecent = measuredOn !== null && toDaysSince(measuredOn, now) <= MAX_AGE_DAYS;
   return isRecent ? virusTrend : { ...virusTrend, trend: "unknown" };
 }
 

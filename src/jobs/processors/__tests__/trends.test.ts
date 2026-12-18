@@ -25,7 +25,7 @@ describe("trends job", () => {
       throw new Error("AMELAG download failed with status 503");
     });
 
-    expect(processor.execute()).rejects.toThrow("503");
+    await expect(processor.execute()).rejects.toThrow("503");
     expect(logger.error).toHaveBeenCalledWith("Could not update the virus trends", {
       error: "AMELAG download failed with status 503",
     });

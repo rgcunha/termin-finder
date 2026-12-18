@@ -36,23 +36,28 @@ function toWeekBefore(date: string): string {
   return new Date(time).toISOString().slice(0, 10);
 }
 
+// A plant without a known population can't be weighted, so it's left out.
 function toLatestMeasured(siteRows: AmelagRow[]): AmelagRow | undefined {
-  const measuredRows = siteRows.filter((row) => row.isMeasured && row.smoothedLoad !== null);
+  const measuredRows = siteRows.filter(
+    (row) => row.isMeasured && row.smoothedLoad !== null && Number.isFinite(row.residents)
+  );
   return measuredRows.toSorted((a, b) => b.date.localeCompare(a.date))[0];
 }
 
 // A lab change makes a step in the curve, so such a plant says nothing about this week.
+function hasLabChange(siteRows: AmelagRow[], weekBefore: string, date: string): boolean {
+  const weekRows = siteRows.filter((row) => row.date > weekBefore && row.date <= date);
+  return weekRows.some((row) => row.isLabChange);
+}
+
 function toSiteChange(siteRows: AmelagRow[]): SiteChange | null {
   const latest = toLatestMeasured(siteRows);
   if (!latest) return null;
   const weekBefore = toWeekBefore(latest.date);
-  const before = siteRows.find((row) => row.date === weekBefore);
-  if (!before?.smoothedLoad) return null;
-  const week = siteRows.filter((row) => row.date > weekBefore && row.date <= latest.date);
-  if (week.some((row) => row.isLabChange)) return null;
-  const { residents, date: measuredOn, isBelowLimit } = latest;
-  const load = latest.smoothedLoad ?? 0;
-  return { measuredOn, residents, load, loadBefore: before.smoothedLoad, isBelowLimit };
+  const loadBefore = siteRows.find((row) => row.date === weekBefore)?.smoothedLoad ?? null;
+  if (loadBefore === null || hasLabChange(siteRows, weekBefore, latest.date)) return null;
+  const { residents, date: measuredOn, isBelowLimit, smoothedLoad } = latest;
+  return { measuredOn, residents, load: smoothedLoad ?? 0, loadBefore, isBelowLimit };
 }
 
 function toSiteChanges(rows: AmelagRow[]): SiteChange[] {

@@ -98,6 +98,15 @@ describe("COVID-19 trend", () => {
     });
   });
 
+  it("leaves out a plant without a known population", () => {
+    const rows = [
+      ...toSiteRows({ site: "Steady", loadBefore: 100, load: 100 }),
+      ...toSiteRows({ site: "Unknown", residents: Number.NaN, loadBefore: 100, load: 1000 }),
+    ];
+
+    expect(toCovidTrend(rows)?.trend).toBe("steady");
+  });
+
   it("knows no trend without measurements", () => {
     const rows = toSiteRows({ loadBefore: 100, load: 100 }).map((row) => ({
       ...row,
