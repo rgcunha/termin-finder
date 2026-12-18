@@ -155,6 +155,7 @@ sequenceDiagram
 - `src/services/checkups.ts`
 - `src/services/checkup-buttons.ts`
 - `src/services/checkup-overview.ts`
+- `src/services/telegram-reply.ts`
 - `src/services/message.ts`
 - `src/services/bot.ts`
 - `src/services/__tests__/`
@@ -162,6 +163,8 @@ sequenceDiagram
 - `src/jobs/processors/__tests__/reminders.test.ts`
 - `src/jobs/send-reminders.ts`
 - `src/jobs/worker.ts`
+- `src/jobs/schedules.ts`
+- `src/jobs/__tests__/schedules.test.ts`
 - `package.json`
 - `README.md`
 - `docs/intents/preventive-checkups.md`
@@ -189,6 +192,9 @@ sequenceDiagram
 - The job logs a `TelegramError` or `HealthProfileError` message, and only the type of any other error, because a network error from Telegraf can hold the bot's token in its URL.
 - `send-reminders.ts` wasn't run outside Docker: the approval gate holds it, because with a real `.env` it messages users. The demo in T6 runs it.
 
+- `unremind` deletes first and then shows the overview, which is the consent message when there's no profile: deleting without a profile changes nothing, so it needs no check beforehand.
+- The schedules moved to `src/jobs/schedules.ts`, so that a test can check the 10:00 Berlin time without starting the worker.
+- The service loads a profile once for its reminders and its coverage, and the profile `PUT` answers with the stored reminders too.
 - The 👤 demo run in Telegram (T6) is the owner's, because it messages real users. It was still to do when T6 was committed.
 
 ## Cut

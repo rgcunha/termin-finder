@@ -319,11 +319,13 @@ describe("reminders", () => {
     "asks for consent after /stop when %s is pressed, and stores nothing",
     async (_name, press) => {
       const { checkups, healthProfile } = setup();
+      healthProfile.reminders.set("another-user", new Set(["skin"]));
 
       const { text } = await press(checkups);
 
       expect(text).toContain("I store your age group");
-      expect(healthProfile.reminders.size).toBe(0);
+      expect(healthProfile.reminders.has(chatId)).toBe(false);
+      expect(healthProfile.reminders.get("another-user")).toEqual(new Set(["skin"]));
     }
   );
 });

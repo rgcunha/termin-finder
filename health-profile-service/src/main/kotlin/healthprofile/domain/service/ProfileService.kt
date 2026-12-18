@@ -29,13 +29,15 @@ class ProfileService(
         profileRepository.delete(profile)
     }
 
-    fun getCoverages(userId: String): List<Coverage> {
-        val profile = getProfile(userId)
+    fun getCoverages(userId: String): List<Coverage> = getCoverages(getProfile(userId))
+
+    private fun getCoverages(profile: HealthProfile): List<Coverage> {
         val lastCheckups = profile.lastCheckups.associate { it.checkupId to it.period }
         return coverageService.getCoverages(profile.ageGroup, lastCheckups)
     }
 
-    fun getReminders(userId: String): Set<CheckupId> = reminderRepository.findCheckupIds(getProfileId(userId))
+    fun getReminders(profile: HealthProfile): Set<CheckupId> =
+        reminderRepository.findCheckupIds(profile.id ?: throw ProfileNotFound())
 
     fun addReminder(
         userId: String,
@@ -55,8 +57,9 @@ class ProfileService(
     fun getDueReminders(): List<DueReminder> = reminderRepository.findUserIdsWithReminders().flatMap(::getDueReminders)
 
     private fun getDueReminders(userId: String): List<DueReminder> {
-        val reminders = getReminders(userId)
-        return getCoverages(userId)
+        val profile = getProfile(userId)
+        val reminders = getReminders(profile)
+        return getCoverages(profile)
             .filter { it.coveredNow && it.checkupId in reminders }
             .map { DueReminder(userId, it.checkupId) }
     }

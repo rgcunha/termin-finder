@@ -4,10 +4,11 @@ import { client as healthProfileClient } from "../clients/health-profile";
 import { appointmentService } from "../services/appointment";
 import { botService } from "../services/bot";
 import { logger } from "../services/logger";
-import { TIME_ZONE, WATCH_HOURS, watchService } from "../services/watch";
+import { watchService } from "../services/watch";
 import createAppointmentSearchProcessor from "./processors/appointment-search";
 import createHealthCheckProcessor from "./processors/health";
 import createRemindersProcessor from "./processors/reminders";
+import { HEALTH_SCHEDULE, REMINDERS_SCHEDULE, SEARCH_SCHEDULE } from "./schedules";
 
 export interface IWorker {
   start(): Promise<void>;
@@ -16,10 +17,6 @@ export interface IWorker {
 
 type JobData = Record<string, unknown>;
 type Repeat = Queue.CronRepeatOptions;
-
-const SEARCH_SCHEDULE: Repeat = { cron: `0 ${WATCH_HOURS.join(",")} * * *`, tz: TIME_ZONE };
-const HEALTH_SCHEDULE: Repeat = { cron: "* * * * *" };
-const REMINDERS_SCHEDULE: Repeat = { cron: "0 10 * * *", tz: TIME_ZONE };
 
 function createWorker(): IWorker {
   const queues: Queue.Queue[] = [];
