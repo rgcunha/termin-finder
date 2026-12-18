@@ -4,7 +4,7 @@
 - **Owner:** Ruben Cunha
 - **Timebox:** 4 hours
 - **Profile:** lean
-- **Changes:** V01, V02
+- **Changes:** V01 (docs/specs/005-virus-trends), V02
 - **Size:** Epic: ROADMAP.md phase 2.1 Wastewater trends
 
 ## Problem
