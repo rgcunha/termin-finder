@@ -3,17 +3,19 @@ import type { Handler } from "express";
 import { type Context, Markup, Telegraf } from "telegraf";
 import type { Update } from "telegraf/types";
 import {
-  isCheckupId,
+  type CheckupId,
   isServiceId,
   preventiveServices,
   type ServiceId,
 } from "../config/preventive-services";
 import type { Appointment } from "./appointment";
+import { addCheckupButtons } from "./checkup-buttons";
+import { toFindButton } from "./checkup-overview";
 import { type Checkups, checkups as defaultCheckups } from "./checkups";
-import { commands as defaultCommands, type ICommands, type Reply } from "./commands";
+import { commands as defaultCommands, type ICommands } from "./commands";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments } from "./message";
-import { editReply, NO_PREVIEW, reply, toKeyboard } from "./telegram-reply";
+import { getChatId, NO_PREVIEW, reply, toKeyboard } from "./telegram-reply";
 import { WATCH_DAYS } from "./watch";
 
 export type BotService = {
@@ -22,6 +24,7 @@ export type BotService = {
   registerWebhook(): Promise<true>;
   sendSlots(chatId: string, serviceId: ServiceId, appointments: Appointment[]): Promise<void>;
   askToWatchAgain(chatId: string, serviceId: ServiceId): Promise<void>;
+  sendReminder(chatId: string, checkupId: CheckupId): Promise<void>;
 };
 
 export type BotServiceDeps = {
@@ -81,8 +84,12 @@ function createBotService({
     );
   }
 
-  function getChatId(ctx: Context): string {
-    return String(ctx.chat?.id);
+  // Says what insurance covers, not that the user should go.
+  async function sendReminder(chatId: string, checkupId: CheckupId): Promise<void> {
+    const { name } = preventiveServices[checkupId];
+    const text = `🔔 ${name}: public insurance covers it again. /checkups shows all your check-ups.`;
+    const keyboard = toKeyboard([toFindButton(checkupId)]);
+    await bot.telegram.sendMessage(chatId, text, { ...NO_PREVIEW, ...keyboard });
   }
 
   async function startWatch(ctx: Context, serviceId: ServiceId): Promise<void> {
@@ -128,34 +135,6 @@ function createBotService({
     });
   }
 
-  // Check-up buttons replace their message, so that a question can't be answered twice.
-  function onCheckupsButton(action: string, getReply: (chatId: string) => Promise<Reply>): void {
-    bot.action(action, async (ctx) => {
-      await ctx.answerCbQuery();
-      await editReply(ctx, await getReply(getChatId(ctx)));
-    });
-  }
-
-  // Answer buttons are named "ans:<answers so far>".
-  function onAnswerButton(): void {
-    bot.action(/^ans:(.+)$/, async (ctx, next) => {
-      const answers = checkups.parseAnswers(ctx.match[1]);
-      if (!answers) return next();
-      await ctx.answerCbQuery();
-      await editReply(ctx, await checkups.answer(getChatId(ctx), answers));
-    });
-  }
-
-  // "I've been" buttons are named "been:<check-up>". The overview comes as a new message.
-  function onDoneButton(): void {
-    bot.action(/^been:(.+)$/, async (ctx, next) => {
-      const checkupId = ctx.match[1];
-      if (!isCheckupId(checkupId)) return next();
-      await ctx.answerCbQuery();
-      await reply(ctx, await checkups.markDone(getChatId(ctx), checkupId));
-    });
-  }
-
   function addCommands(): void {
     bot.start(async (ctx) => reply(ctx, await commands.start()));
     bot.command("termin", async (ctx) => reply(ctx, await commands.termin()));
@@ -169,11 +148,7 @@ function createBotService({
     onServiceButton("watch", startWatch);
     onServiceButton("again", watchAgain);
     onServiceButton("done", stopWatch);
-    onCheckupsButton("checkups:agree", () => checkups.askQuestions());
-    onCheckupsButton("checkups:decline", () => checkups.decline());
-    onCheckupsButton("checkups:change", (chatId) => checkups.changeAnswers(chatId));
-    onAnswerButton();
-    onDoneButton();
+    addCheckupButtons({ bot, checkups });
     // Also buttons of older versions, which didn't name a service.
     bot.on("callback_query", rejectButton);
   }
@@ -192,6 +167,7 @@ function createBotService({
     registerWebhook,
     sendSlots,
     askToWatchAgain,
+    sendReminder,
   };
 }
 

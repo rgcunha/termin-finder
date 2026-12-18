@@ -5,7 +5,8 @@ import {
   type IClient as IHealthProfileClient,
   type Profile,
 } from "../clients/health-profile";
-import { type CheckupId, isCheckupId, preventiveServices } from "../config/preventive-services";
+import type { CheckupId } from "../config/preventive-services";
+import { toConsentReply, toOverviewReply } from "./checkup-overview";
 import {
   type Answers,
   parseAnswers as parseAnswersAt,
@@ -14,9 +15,8 @@ import {
   toNextQuestion,
   toProfile,
 } from "./checkup-questions";
-import type { Button, Reply } from "./commands";
+import type { Reply } from "./commands";
 import { logger as defaultLogger, type ILogger } from "./logger";
-import { formatCoverages } from "./message";
 
 export type Checkups = {
   showCheckups(chatId: string): Promise<Reply>;
@@ -27,6 +27,8 @@ export type Checkups = {
   answer(chatId: string, answers: Answers): Promise<Reply>;
   changeAnswers(chatId: string): Promise<Reply>;
   markDone(chatId: string, checkupId: CheckupId): Promise<Reply>;
+  remind(chatId: string, checkupId: CheckupId): Promise<Reply>;
+  unremind(chatId: string, checkupId: CheckupId): Promise<Reply>;
   delAnswers(chatId: string): Promise<boolean>;
 };
 
@@ -45,58 +47,28 @@ function createCheckups({
   logger = defaultLogger,
   now = () => new Date(),
 }: CheckupsDeps = {}): Checkups {
-  function toConsent(): Reply {
-    const text = [
-      "🩺 I can show which check-ups public insurance covers for you, and from when.",
-      "For that I store your age group and the year you last had each check-up, until you send /stop.",
-      "This is a test version: please don't enter real health data.",
-    ].join(" ");
-    const buttons = [
-      { text: "I agree", action: "checkups:agree" },
-      { text: "No thanks", action: "checkups:decline" },
-    ];
-    return { text, buttons };
-  }
-
-  // Only for check-ups covered now: the bot is about what insurance pays for.
-  function toCheckupButtons({ checkupId }: Coverage): Button[] {
-    const name = preventiveServices[checkupId].name.toLowerCase();
-    return [
-      { text: `🔎 Find a ${name}`, action: `termin:${checkupId}` },
-      { text: `✅ I've had my ${name}`, action: `been:${checkupId}` },
-    ];
-  }
-
-  function toOverviewButtons(coverages: Coverage[]): Button[] {
-    const coveredNow = coverages.filter((coverage) => coverage.coveredNow);
-    return [
-      ...coveredNow.flatMap(toCheckupButtons),
-      { text: "Change answers", action: "checkups:change" },
-    ];
-  }
-
-  function toOverviewReply({ ageGroup }: Profile, coverages: Coverage[]): Reply {
-    // The service may know check-ups that this version of the bot doesn't.
-    const knownCoverages = coverages.filter(({ checkupId }) => isCheckupId(checkupId));
-    const text = formatCoverages(ageGroup, knownCoverages);
-    return { text, buttons: toOverviewButtons(knownCoverages) };
-  }
-
-  async function toOverview(chatId: string): Promise<Reply> {
-    const [profile, coverages] = await Promise.all([
+  async function getOverviewData(chatId: string) {
+    return Promise.all([
       healthProfileClient.getProfile(chatId),
       healthProfileClient.getCoverages(chatId),
     ]);
-    if (!profile || !coverages) return toConsent();
+  }
+
+  function toReply(profile: Profile | null, coverages: Coverage[] | null): Reply {
+    if (!profile || !coverages) return toConsentReply();
     return toOverviewReply(profile, coverages);
   }
 
-  // Shows the overview of the profile just stored, without reading it back.
+  async function toOverview(chatId: string): Promise<Reply> {
+    const [profile, coverages] = await getOverviewData(chatId);
+    return toReply(profile, coverages);
+  }
+
+  // The stored profile comes back with the reminders the service keeps.
   async function saveProfile(chatId: string, profile: Profile): Promise<Reply> {
-    await healthProfileClient.updateProfile(chatId, profile);
+    const storedProfile = await healthProfileClient.updateProfile(chatId, profile);
     const coverages = await healthProfileClient.getCoverages(chatId);
-    if (!coverages) return toConsent();
-    return toOverviewReply(profile, coverages);
+    return toReply(storedProfile, coverages);
   }
 
   // The error's message names neither the user nor the answers, so it's safe to log.
@@ -140,7 +112,7 @@ function createCheckups({
   // After /stop, an old overview's buttons must not store anything without consent.
   async function askAgain(chatId: string): Promise<Reply> {
     const profile = await healthProfileClient.getProfile(chatId);
-    if (!profile) return toConsent();
+    if (!profile) return toConsentReply();
     return toAgeQuestion();
   }
 
@@ -150,7 +122,7 @@ function createCheckups({
 
   async function saveCheckup(chatId: string, checkupId: CheckupId): Promise<Reply> {
     const profile = await healthProfileClient.getProfile(chatId);
-    if (!profile) return toConsent();
+    if (!profile) return toConsentReply();
     const period = toCurrentPeriod(checkupId, now());
     const lastCheckups = { ...profile.lastCheckups, [checkupId]: period };
     return saveProfile(chatId, { ...profile, lastCheckups });
@@ -158,6 +130,30 @@ function createCheckups({
 
   async function markDone(chatId: string, checkupId: CheckupId): Promise<Reply> {
     return withService(() => saveCheckup(chatId, checkupId));
+  }
+
+  // A stale 🔔 for a check-up that is covered by now stores nothing.
+  async function saveReminder(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    const [profile, coverages] = await getOverviewData(chatId);
+    if (!profile || !coverages) return toConsentReply();
+    const coverage = coverages.find((candidate) => candidate.checkupId === checkupId);
+    if (!coverage?.coveredFrom) return toOverviewReply(profile, coverages);
+    await healthProfileClient.addReminder(chatId, checkupId);
+    const reminders = [...(profile.reminders ?? []), checkupId];
+    return toOverviewReply({ ...profile, reminders }, coverages);
+  }
+
+  async function remind(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    return withService(() => saveReminder(chatId, checkupId));
+  }
+
+  async function delReminder(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    await healthProfileClient.delReminder(chatId, checkupId);
+    return toOverview(chatId);
+  }
+
+  async function unremind(chatId: string, checkupId: CheckupId): Promise<Reply> {
+    return withService(() => delReminder(chatId, checkupId));
   }
 
   // Returns false when the answers are still stored, so that /stop can say so.
@@ -179,6 +175,8 @@ function createCheckups({
     answer,
     changeAnswers,
     markDone,
+    remind,
+    unremind,
     delAnswers,
   };
 }

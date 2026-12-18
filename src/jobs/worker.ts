@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import Queue from "bull";
+import { client as healthProfileClient } from "../clients/health-profile";
 import { appointmentService } from "../services/appointment";
 import { botService } from "../services/bot";
 import { logger } from "../services/logger";
-import { TIME_ZONE, WATCH_HOURS, watchService } from "../services/watch";
+import { watchService } from "../services/watch";
 import createAppointmentSearchProcessor from "./processors/appointment-search";
 import createHealthCheckProcessor from "./processors/health";
+import createRemindersProcessor from "./processors/reminders";
+import { HEALTH_SCHEDULE, REMINDERS_SCHEDULE, type Repeat, SEARCH_SCHEDULE } from "./schedules";
 
 export interface IWorker {
   start(): Promise<void>;
@@ -13,10 +16,6 @@ export interface IWorker {
 }
 
 type JobData = Record<string, unknown>;
-type Repeat = Queue.CronRepeatOptions;
-
-const SEARCH_SCHEDULE: Repeat = { cron: `0 ${WATCH_HOURS.join(",")} * * *`, tz: TIME_ZONE };
-const HEALTH_SCHEDULE: Repeat = { cron: "* * * * *" };
 
 function createWorker(): IWorker {
   const queues: Queue.Queue[] = [];
@@ -84,8 +83,18 @@ function createWorker(): IWorker {
     await schedule(queue, { url: `${url}/api/health` }, HEALTH_SCHEDULE);
   }
 
+  async function startReminders(): Promise<void> {
+    const processor = createRemindersProcessor({
+      healthProfileClient,
+      sendReminder: botService.sendReminder,
+    });
+    const queue = createQueue("reminders", processor.execute);
+    await schedule(queue, {}, REMINDERS_SCHEDULE);
+  }
+
   async function start(): Promise<void> {
     await startAppointmentSearch();
+    await startReminders();
     await startHealthCheck();
     logger.info("worker ready");
   }

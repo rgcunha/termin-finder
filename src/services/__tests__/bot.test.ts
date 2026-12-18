@@ -67,6 +67,12 @@ function setup() {
     markDone: mock(
       async (_chatId: string, _checkupId: CheckupId): Promise<Reply> => ({ text: "overview" })
     ),
+    remind: mock(
+      async (_chatId: string, _checkupId: CheckupId): Promise<Reply> => ({ text: "reminded" })
+    ),
+    unremind: mock(
+      async (_chatId: string, _checkupId: CheckupId): Promise<Reply> => ({ text: "unreminded" })
+    ),
   };
   const service = createBotService({ commands, checkups, apiRoot: telegram.apiRoot });
   return { commands, checkups, service };
@@ -210,6 +216,8 @@ describe("check-up buttons", () => {
     ["checkups:agree", "How old are you?"],
     ["checkups:decline", "declined"],
     ["checkups:change", "How old are you?"],
+    ["remind:skin", "reminded"],
+    ["unremind:dentist", "unreminded"],
     ["ans:35-59", "next question"],
   ])("answers %s by replacing the message", async (action, text) => {
     const { service } = setup();
@@ -238,14 +246,19 @@ describe("check-up buttons", () => {
     expect(getMethods()).toEqual(["answerCallbackQuery", "sendMessage"]);
   });
 
-  it.each(["been:covid", "been:toString"])("says that %s no longer works", async (action) => {
-    const { service, checkups } = setup();
+  it.each(["been:covid", "been:toString", "remind:covid", "unremind:toString"])(
+    "says that %s no longer works",
+    async (action) => {
+      const { service, checkups } = setup();
 
-    await service.handleUpdate(press(action));
+      await service.handleUpdate(press(action));
 
-    expect(checkups.markDone).not.toHaveBeenCalled();
-    expect(telegram.calls[1].payload.text).toContain("no longer works");
-  });
+      expect(checkups.markDone).not.toHaveBeenCalled();
+      expect(checkups.remind).not.toHaveBeenCalled();
+      expect(checkups.unremind).not.toHaveBeenCalled();
+      expect(telegram.calls[1].payload.text).toContain("no longer works");
+    }
+  );
 
   it("says that answers the bot didn't send no longer work", async () => {
     const { service, checkups } = setup();
@@ -281,6 +294,24 @@ describe("messages from the jobs worker", () => {
     expect(payload.text).toContain("Skin cancer screening: your 3 days are over");
     expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"again:skin"');
     expect(JSON.stringify(payload.reply_markup)).toContain('"callback_data":"done:skin"');
+  });
+});
+
+describe("reminders from the jobs worker", () => {
+  it("says the check-up is covered again, with a search button", async () => {
+    const { service } = setup();
+
+    await service.sendReminder("7", "dentist");
+
+    const [{ method, payload }] = telegram.calls;
+    expect(method).toBe("sendMessage");
+    expect(payload.chat_id).toBe("7");
+    expect(payload.text).toBe(
+      "🔔 Dentist check-up: public insurance covers it again. /checkups shows all your check-ups."
+    );
+    expect(payload.reply_markup).toMatchObject({
+      inline_keyboard: [[{ text: "🔎 Find a dentist check-up", callback_data: "termin:dentist" }]],
+    });
   });
 });
 

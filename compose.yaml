@@ -25,6 +25,8 @@ services:
     env_file: .env
     environment:
       REDIS_URL: redis://redis:6379
+      # For the reminders. No depends_on: watches keep running without the service.
+      HEALTH_PROFILE_URL: http://health-profile-service:3002
     depends_on:
       redis:
         condition: service_healthy
@@ -72,6 +74,8 @@ services:
     image: health-profile-service
     environment:
       HEALTH_PROFILE_PASSWORD: ${HEALTH_PROFILE_PASSWORD:-}
+      # For a demo only: works out coverage as on this date. Remove it from .env afterwards.
+      HEALTH_PROFILE_TODAY: ${HEALTH_PROFILE_TODAY:-}
       SPRING_DATASOURCE_URL: jdbc:postgresql://health-profile-db:5432/health_profile
       SPRING_DATASOURCE_USERNAME: health_profile
       SPRING_DATASOURCE_PASSWORD: health_profile

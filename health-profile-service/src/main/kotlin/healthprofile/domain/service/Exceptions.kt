@@ -10,4 +10,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 class ProfileNotFound : Exception("There is no profile for this user")
 
 @ResponseStatus(BAD_REQUEST)
+class UnknownCheckup : Exception("There is no such check-up")
+
+@ResponseStatus(BAD_REQUEST)
 class InvalidPeriod : Exception("A period counts in the wrong unit or is in the future")

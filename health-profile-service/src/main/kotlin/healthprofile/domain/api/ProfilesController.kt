@@ -25,12 +25,18 @@ class ProfilesController(
     fun saveProfile(
         @PathVariable @Size(max = MAX_USER_ID_LENGTH) userId: String,
         @RequestBody profile: ProfileDTO,
-    ): ProfileDTO = profileService.saveProfile(profile.toEntity(userId)).toDTO()
+    ): ProfileDTO {
+        val savedProfile = profileService.saveProfile(profile.toEntity(userId))
+        return savedProfile.toDTO(profileService.getReminders(savedProfile))
+    }
 
     @GetMapping
     fun getProfile(
         @PathVariable userId: String,
-    ): ProfileDTO = profileService.getProfile(userId).toDTO()
+    ): ProfileDTO {
+        val profile = profileService.getProfile(userId)
+        return profile.toDTO(profileService.getReminders(profile))
+    }
 
     @DeleteMapping
     @ResponseStatus(NO_CONTENT)

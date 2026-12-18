@@ -10,7 +10,11 @@ export type Period = string;
 export type Profile = {
   ageGroup: AgeGroup;
   lastCheckups: Partial<Record<CheckupId, Period>>;
+  // Returned with the profile; the service ignores it when a profile is sent.
+  reminders?: CheckupId[];
 };
+
+export type DueReminder = { userId: string; checkupId: CheckupId };
 
 export type Coverage = {
   checkupId: CheckupId;
@@ -23,9 +27,12 @@ export type Coverage = {
 
 export interface IClient {
   getProfile(userId: string): Promise<Profile | null>;
-  updateProfile(userId: string, profile: Profile): Promise<void>;
+  updateProfile(userId: string, profile: Profile): Promise<Profile | null>;
   delProfile(userId: string): Promise<void>;
   getCoverages(userId: string): Promise<Coverage[] | null>;
+  addReminder(userId: string, checkupId: CheckupId): Promise<void>;
+  delReminder(userId: string, checkupId: CheckupId): Promise<void>;
+  getDueReminders(): Promise<DueReminder[]>;
 }
 
 export type HealthProfileClientDeps = {
@@ -68,8 +75,10 @@ function createClient({
     return send<Profile>("getProfile", { url: `/profiles/${userId}` });
   }
 
-  async function updateProfile(userId: string, profile: Profile): Promise<void> {
-    await send("updateProfile", { method: "PUT", url: `/profiles/${userId}`, data: profile });
+  // Returns the stored profile, with the reminders the service keeps.
+  async function updateProfile(userId: string, profile: Profile): Promise<Profile | null> {
+    const url = `/profiles/${userId}`;
+    return send<Profile>("updateProfile", { method: "PUT", url, data: profile });
   }
 
   async function delProfile(userId: string): Promise<void> {
@@ -80,11 +89,31 @@ function createClient({
     return send<Coverage[]>("getCoverages", { url: `/profiles/${userId}/coverage` });
   }
 
+  function toReminderUrl(userId: string, checkupId: CheckupId): string {
+    return `/profiles/${userId}/reminders/${checkupId}`;
+  }
+
+  async function addReminder(userId: string, checkupId: CheckupId): Promise<void> {
+    await send("addReminder", { method: "PUT", url: toReminderUrl(userId, checkupId) });
+  }
+
+  async function delReminder(userId: string, checkupId: CheckupId): Promise<void> {
+    await send("delReminder", { method: "DELETE", url: toReminderUrl(userId, checkupId) });
+  }
+
+  async function getDueReminders(): Promise<DueReminder[]> {
+    const dueReminders = await send<DueReminder[]>("getDueReminders", { url: "/reminders/due" });
+    return dueReminders ?? [];
+  }
+
   return {
     getProfile,
     updateProfile,
     delProfile,
     getCoverages,
+    addReminder,
+    delReminder,
+    getDueReminders,
   };
 }
 

@@ -19,7 +19,7 @@
   "architectureModel": null,
   "approvalGates": [
     {
-      "match": "^\\s*(\\w+=\\S*\\s+)*bun\\s.*(\\b(start|prod|repl)\\b|src/(jobs/)?index\\.ts)",
+      "match": "^\\s*(\\w+=\\S*\\s+)*bun\\s.*(\\b(start|prod|repl)\\b|\\brun\\s+reminders\\b|src/(jobs/)?(index|send-reminders)\\.ts)",
       "require": "ask",
       "reason": "It can repoint the live Telegram webhook, message users or query Doctolib."
     },

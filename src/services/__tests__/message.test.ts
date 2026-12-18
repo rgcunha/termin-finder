@@ -86,6 +86,17 @@ describe("formatCoverages", () => {
     expect(text).toContain("• Dentist check-up: covered again from July 2026\n");
   });
 
+  it("marks the check-ups with a reminder", () => {
+    const text = formatCoverages(
+      "35-59",
+      [toCoverage("skin", { coveredNow: true }), toCoverage("dentist", { coveredFrom: "2027-H1" })],
+      ["dentist"]
+    );
+
+    expect(text).toContain("• Skin cancer screening: covered now\n");
+    expect(text).toContain("• Dentist check-up: covered again from January 2027 🔔\n");
+  });
+
   it("never gives medical advice", () => {
     const text = formatCoverages("18-34", [toCoverage("checkup", { coveredNow: true })]);
 

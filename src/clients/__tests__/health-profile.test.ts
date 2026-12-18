@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import createClient, { type Coverage, HealthProfileError, type Profile } from "../health-profile";
+import createClient, {
+  type Coverage,
+  type DueReminder,
+  HealthProfileError,
+  type Profile,
+} from "../health-profile";
 
 const userId = "424242";
 const password = "fake-password-for-tests-only-0123456789";
@@ -62,10 +67,11 @@ describe("health profile client", () => {
     expect(await client.getCoverages(userId)).toBeNull();
   });
 
-  it("sends a profile", async () => {
-    const { client, requests } = setup(() => Response.json(profile));
+  it("sends a profile and returns the stored one", async () => {
+    const storedProfile: Profile = { ...profile, reminders: ["dentist"] };
+    const { client, requests } = setup(() => Response.json(storedProfile));
 
-    await client.updateProfile(userId, profile);
+    expect(await client.updateProfile(userId, profile)).toEqual(storedProfile);
 
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ method: "PUT", path: `/profiles/${userId}` });
@@ -85,6 +91,26 @@ describe("health profile client", () => {
 
     expect(await client.getCoverages(userId)).toEqual(coverages);
     expect(requests).toMatchObject([{ method: "GET", path: `/profiles/${userId}/coverage` }]);
+  });
+
+  it("stores and deletes a reminder", async () => {
+    const { client, requests } = setup(() => new Response(null, { status: 204 }));
+
+    await client.addReminder(userId, "dentist");
+    await client.delReminder(userId, "dentist");
+
+    expect(requests).toMatchObject([
+      { method: "PUT", path: `/profiles/${userId}/reminders/dentist` },
+      { method: "DELETE", path: `/profiles/${userId}/reminders/dentist` },
+    ]);
+  });
+
+  it("gets the due reminders", async () => {
+    const dueReminders: DueReminder[] = [{ userId, checkupId: "dentist" }];
+    const { client, requests } = setup(() => Response.json(dueReminders));
+
+    expect(await client.getDueReminders()).toEqual(dueReminders);
+    expect(requests).toMatchObject([{ method: "GET", path: "/reminders/due" }]);
   });
 
   it("throws an error without the user ID when the service fails", async () => {
