@@ -185,14 +185,15 @@ sequenceDiagram
 
 - A `Converter<String, CheckupId>` registered with Spring MVC wasn't used for the path: Spring's own name matching still accepted `DENTIST`. Converting in the controller is explicit and tested.
 
-- After saving answers, the overview reads the profile back again, which P03's cleanup had removed: new answers carry no reminders, and the service keeps them, so only the stored profile shows them.
-- `remind` checks the coverage, not the profile, to decide: a missing profile also means no coverage, which shows the consent message.
+- After saving answers, the overview uses the profile that the `PUT` returns: new answers carry no reminders, and the service keeps them, so only the stored profile shows them.
+- `remind` loads the profile and the coverage together, stores a reminder only when there's a `coveredFrom`, and shows the overview with the new reminder without reading it back.
 
 - The approval gate matches `run reminders`, not the bare word: `reminders` alone would also catch `bun run test …/reminders.test.ts`.
 - The job logs a `TelegramError` or `HealthProfileError` message, and only the type of any other error, because a network error from Telegraf can hold the bot's token in its URL.
 - `send-reminders.ts` wasn't run outside Docker: the approval gate holds it, because with a real `.env` it messages users. The demo in T6 runs it.
 
 - `unremind` deletes first and then shows the overview, which is the consent message when there's no profile: deleting without a profile changes nothing, so it needs no check beforehand.
+- The job deletes a due reminder for a check-up this version of the bot doesn't know, instead of failing on it every morning (found in code review).
 - The schedules moved to `src/jobs/schedules.ts`, so that a test can check the 10:00 Berlin time without starting the worker.
 - The service loads a profile once for its reminders and its coverage, and the profile `PUT` answers with the stored reminders too.
 - The 👤 demo run in Telegram (T6) is the owner's, because it messages real users. It was still to do when T6 was committed.

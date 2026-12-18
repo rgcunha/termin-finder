@@ -4,7 +4,7 @@ import {
   HealthProfileError,
   type IClient as IHealthProfileClient,
 } from "../../clients/health-profile";
-import type { CheckupId } from "../../config/preventive-services";
+import { type CheckupId, isCheckupId } from "../../config/preventive-services";
 import { logger as defaultLogger, type ILogger } from "../../services/logger";
 
 export type RemindersDeps = {
@@ -34,7 +34,9 @@ function createRemindersProcessor({
   }
 
   // Returns true when the reminder is done with: sent, or never deliverable.
+  // The service may know check-ups that this version of the bot can't name.
   async function send({ userId, checkupId }: DueReminder): Promise<boolean> {
+    if (!isCheckupId(checkupId)) return true;
     try {
       await sendReminder(userId, checkupId);
       return true;

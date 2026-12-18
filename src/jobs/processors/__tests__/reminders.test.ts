@@ -96,6 +96,20 @@ describe("reminder job", () => {
     expect(toLogged(logger)).not.toContain("bot-token");
   });
 
+  it("deletes a reminder for a check-up this version of the bot doesn't know", async () => {
+    const { processor, healthProfile, sendReminder } = setup();
+    const unknownCoverage = { ...coveredNow, checkupId: "eyes" as CheckupId };
+    healthProfile.client.getDueReminders = async () => [
+      { userId: "424242", checkupId: unknownCoverage.checkupId },
+    ];
+    healthProfile.reminders.set("424242", new Set([unknownCoverage.checkupId]));
+
+    await processor.execute();
+
+    expect(sendReminder).not.toHaveBeenCalled();
+    expect(healthProfile.reminders.get("424242")).toEqual(new Set());
+  });
+
   it("goes on when a sent reminder can't be deleted", async () => {
     const { processor, healthProfile, sendReminder, logger } = setup();
     healthProfile.client.delReminder = async () => {
