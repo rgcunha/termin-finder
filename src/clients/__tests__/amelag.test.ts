@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
-import { toAmelagRows } from "../amelag";
+import { afterEach, describe, expect, it } from "bun:test";
+import createClient, { toAmelagRows } from "../amelag";
 
 // Cut from the real file of 18 December 2026: Berlin from 15 November, one other plant, and the
 // combined "Influenza A+B" type, which the bot doesn't use.
@@ -71,5 +71,53 @@ describe("AMELAG rows", () => {
     const lines = ["standort\tbundesland\tdatum", "Berlin Ruhleben\tBE\t2026-12-02"];
 
     expect(toAmelagRows(lines, "2026-12-01")).rejects.toThrow('no column "viruslast"');
+  });
+});
+
+// Sends the file in small chunks, so that lines are split between chunks as on a slow network.
+function serve(status = 200) {
+  const fileBytes = new TextEncoder().encode(fixtureLines.join("\n"));
+  const chunkSize = 1000;
+  const userAgents: (string | null)[] = [];
+  const server = Bun.serve({
+    port: 0,
+    fetch(request) {
+      userAgents.push(request.headers.get("user-agent"));
+      const stream = new ReadableStream({
+        start(controller) {
+          for (let start = 0; start < fileBytes.length; start += chunkSize) {
+            controller.enqueue(fileBytes.slice(start, start + chunkSize));
+          }
+          controller.close();
+        },
+      });
+      return new Response(status === 200 ? stream : "Unavailable", { status });
+    },
+  });
+  servers.push(server);
+  return { url: `http://localhost:${server.port}/amelag.tsv`, userAgents };
+}
+
+const servers: ReturnType<typeof Bun.serve>[] = [];
+afterEach(() => {
+  for (const server of servers.splice(0)) server.stop(true);
+});
+
+describe("AMELAG download", () => {
+  it("streams the file and keeps the same rows as reading it at once", async () => {
+    const { url, userAgents } = serve();
+
+    const amelagRows = await createClient({ url }).getBerlinRows("2026-11-29");
+
+    expect(amelagRows).toEqual(await toAmelagRows(fixtureLines, "2026-11-29"));
+    expect(userAgents).toEqual(["termin-finder-bot"]);
+  });
+
+  it("fails with the status when the file can't be downloaded", async () => {
+    const { url } = serve(503);
+
+    expect(createClient({ url }).getBerlinRows("2026-11-29")).rejects.toThrow(
+      "AMELAG download failed with status 503"
+    );
   });
 });

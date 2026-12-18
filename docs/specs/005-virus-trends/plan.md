@@ -108,7 +108,6 @@ sequenceDiagram
   - Flu combines its two types as in AC-2.
 - **`src/services/trends.ts`** (`createTrendService({ amelagClient, redisClient, now })`):
   - `updateTrends()` fetches the rows since 5 weeks ago, works out the trends and stores `termin-finder:trends` for 8 days.
-  - `updateTrendsIfMissing()` does the same only when nothing is stored.
   - `getTrends()` reads it.
   - The key holds no user data.
 
@@ -144,10 +143,10 @@ sequenceDiagram
 - **`schedules.ts`**: `TRENDS_SCHEDULE = { cron: "0 7 * * *", tz: TIME_ZONE }`.
 - **`worker.ts`**:
   - a `trends` queue on that schedule, with `attempts: 3` and exponential backoff from 1 minute;
-  - at start, one immediate job when `updateTrendsIfMissing` decides it's needed.
+  - at start, one immediate job when `getTrends()` returns nothing.
 
   The worker only wires the queue; the decision is tested in the service.
-- **`compose.yaml`**: the worker gets `AMELAG_URL` only if it's set; the default works.
+- **`compose.yaml`**: no new setting; the worker already reads `.env`, where `AMELAG_URL` is optional.
 
 ## Alternatives rejected
 
@@ -185,9 +184,8 @@ sequenceDiagram
   - the command in `bot.ts`.
 
   Covers AC-1, AC-2, AC-5. Tests: `amelag.test.ts` (parsing), `trend.test.ts`, `trends.test.ts`, `trends-reply.test.ts`, `bot.test.ts`.
-- [ ] **T2 – Daily download:**
+- [x] **T2 – Daily download:**
   - the streaming `getBerlinRows` against a local `Bun.serve` with the fixture, plus one run against the real URL;
-  - `updateTrendsIfMissing`;
   - the trends job with retries, its schedule and the start-up run;
   - `AMELAG_URL`.
 
@@ -221,6 +219,8 @@ sequenceDiagram
   - The message gives the date of the latest measurement, not "the week". Plants and viruses are measured on different days.
   - What insurance covers for flu and RSV is said in `/trends`, not in the reply to their search: `/termin` gives no coverage notes for any service (the owner's choice, for consistency).
 - **The streaming client came with T1**, because the trend service needs a default client to be built. T2 adds its test against a local server. `getBerlinRows` takes the start date as `YYYY-MM-DD`, the format of the file's dates.
+- **No `updateTrendsIfMissing`:** at start, the worker queues one job when `getTrends()` returns nothing, so that this run gets the queue's retries too. `getTrends` returning null is tested in the trend service; the worker only wires it.
+- **The run against the real file** (T2, 18 Dec) took 8.5 s and 8 MB of heap. It kept 288 Berlin rows from 13 Nov, and found COVID-19 rising, measured up to 6 Dec.
 - **`/watch` stops offering the general check-up and dentist,** which have no practices (AC-8): the owner's choice.
 - **Consistency fixes the owner asked for along the way** (AC-7, AC-9): practice counts on the `/termin` buttons, check-ups before vaccinations, 🔎 for every search button, COVID-19's Doctolib link in Berlin, and `/start` no longer naming only COVID-19 vaccinations.
 
