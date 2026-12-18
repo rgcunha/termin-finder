@@ -175,6 +175,7 @@ sequenceDiagram
 - **`/stop` half done:** if the service is down, the watches end but the answers stay. The reply says so (AC-9), and the user can repeat `/stop`.
 - **Last answer pressed twice:** for a first profile, P02 says two `PUT`s at once can make one fail with a 500, which would replace the overview just shown with "Service down". Accepted: `/checkups` shows the stored answers.
 - **No practices yet:** skin, checkup and dentist have no practices in `src/config/practices.ts` (the intent's open question 1), so every 🔎 button replies with a Doctolib search link, as P01 does.
+- **An open question after `/stop`:** a user who agreed, started the questions and then sent `/stop` can still press the last answer on that message, which stores the answers again. Accepted by the owner in the done check: the press is a deliberate act after the consent text in the same message, the overview appears at once, and `/stop` deletes it again. Closing it fully would need state kept after `/stop`.
 - **Medical advice:** the wording sticks to "covered" and is fixed in tests (AC-5).
 
 ## Changed files
