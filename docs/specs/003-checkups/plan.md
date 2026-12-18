@@ -221,7 +221,7 @@ sequenceDiagram
 - Each source line has its own checked date, because the rules can be checked on different days.
 - `createCheckups` takes the `logger` as a dependency, so that a test can check what it logs.
 
-- The 👤 run of the whole flow in Telegram (T6) is the owner's, because `docker compose up` repoints the live webhook. It was still to do when T6 was committed.
+- The 👤 run of the whole flow in Telegram (T6) was done by the owner on 18 December 2026 with Docker Compose, after the PR was opened. The bot worked.
 
 - The overview leaves out check-ups that the bot doesn't know, so a check-up added to the service first doesn't break `/checkups`.
 
@@ -229,5 +229,4 @@ sequenceDiagram
 
 Only if time runs out, in this order:
 
-- The by-hand Telegram run in T6: the tests and T1's check against the real service stay.
 - "Earlier" as its own answer: "never or don't remember" and "earlier" would merge, which is wrong only for 18–34 users who had their one general check-up more than two years ago.
