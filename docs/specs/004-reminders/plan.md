@@ -1,6 +1,6 @@
 # 004 – Reminders: Plan
 
-- **Status:** Approved
+- **Status:** Done
 - **Intent:** docs/intents/preventive-checkups.md
 - **Roadmap:** P04
 - **Timebox:** the intent's half day is used up by P01 to P03. P04 was "first to drop"; the owner chose to build it for the demo. Six tasks in two languages: about 2–2½ hours, including review. If time runs out, Cut says what goes first
@@ -173,7 +173,7 @@ sequenceDiagram
 - [x] **T3 – A chosen date**: `HEALTH_PROFILE_TODAY` in `application.properties`, `AppConfig` and `compose.yaml` · covers: AC-9 · test: `FixedDateIntTest` (`@SpringBootTest(properties = …)`: coverage as on the chosen date, the warning in the log; an invalid date makes the `clock` bean throw, which stops startup; the warning and the invalid date are tested on `AppConfig` directly, because the context logs at startup, before a test's output capture)
 - [x] **T4 – Reminder buttons**: the client's three functions and `reminders` in `Profile`, the overview's buttons and 🔔, `remind` and `unremind` · covers: AC-1, AC-2, AC-8 · test: `health-profile.test.ts`, `message.test.ts`, `checkups.test.ts` (🔔 only for "covered again from"; 🔕 for any reminder; a stale 🔔 stores nothing; set and delete; after `/stop` → consent), `bot.test.ts` (`remind:` edits the message; `remind:covid` and `unremind:toString` get the old-button reply)
 - [x] **T5 – Reminder job**: the processor, `sendReminder`, the queue and schedule, `send-reminders.ts`, the script, the approval gate, `HEALTH_PROFILE_URL` for the worker · covers: AC-6, AC-7, AC-9 · test: `reminders.test.ts` (sent, then deleted; blocked (403) or no chat (400) → deleted; another failure → kept, and the next one still sent; delete fails after a send → logged, the job goes on; service down → the job fails; log output without IDs), `bot.test.ts` (`sendReminder` text and button)
-- [ ] **T6 – Docs and demo**: README (reminders, the job, `bun run reminders`, the demo steps, `HEALTH_PROFILE_TODAY`); plan status → Done. 👤 Then the owner runs the demo steps in Telegram · covers: — · test: —
+- [x] **T6 – Docs and demo**: README (reminders, the job, `bun run reminders`, the demo steps, `HEALTH_PROFILE_TODAY`); plan status → Done. 👤 Then the owner runs the demo steps in Telegram · covers: — · test: —
 
 ## Decisions
 
@@ -188,6 +188,8 @@ sequenceDiagram
 - The approval gate matches `run reminders`, not the bare word: `reminders` alone would also catch `bun run test …/reminders.test.ts`.
 - The job logs a `TelegramError` or `HealthProfileError` message, and only the type of any other error, because a network error from Telegraf can hold the bot's token in its URL.
 - `send-reminders.ts` wasn't run outside Docker: the approval gate holds it, because with a real `.env` it messages users. The demo in T6 runs it.
+
+- The 👤 demo run in Telegram (T6) is the owner's, because it messages real users. It was still to do when T6 was committed.
 
 ## Cut
 

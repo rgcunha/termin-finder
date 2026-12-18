@@ -18,6 +18,8 @@ A service without practices replies with a link to Doctolib instead.
 
 `/checkups` first asks for consent, then for the user's age group and when they last had a skin cancer screening, a general check-up and a dentist check-up. It stores the answers in the health profile service only after the last one. The overview says what insurance covers, with the official source of each rule, and never says that someone needs a check-up. For each check-up covered now it has a button to search for it, as `/termin` does, and one to record that the user has had it. "Change answers" asks the questions again.
 
+A check-up that is covered again from a later year or half-year has a 🔔 button: the bot then sends one message on the morning it is covered again, with a button to search for it. 🔕 cancels a reminder. Reminders are stored with the answers, and `/stop` deletes them too.
+
 The bot never books anything, and only answers in private chats.
 
 ## How it works
@@ -27,21 +29,25 @@ The project runs as two processes that share a Redis instance:
 - **Web app** (`src/index.ts`): receives bot commands from Telegram and answers them. Choosing a service in `/watch` stores the user's chat ID, the service, the end date and the slots already sent in Redis. `/checkups` stores the user's answers in the health profile service, under their chat ID.
 - **Jobs worker** (`src/jobs/`): runs scheduled jobs with [Bull](https://github.com/OptimalBits/bull), a Redis-backed job queue.
   - **Appointment search**, every day at 9:00, 13:00 and 18:00 Berlin time: searches each watched service once for everyone watching it, and not at all when nobody is.
+  - **Reminders**, every day at 10:00 Berlin time: asks the health profile service which reminders are due, sends each one and deletes it.
   - **Health check**, every minute: requests `URL/api/health`, to confirm the web app is reachable from outside.
 
 ### Health profile service
 
-`health-profile-service/` is a separate Kotlin service with its own Postgres. It stores a user's age group and when they last had each check-up, and works out which check-ups public insurance covers now, or from when. The bot doesn't use it yet.
+`health-profile-service/` is a separate Kotlin service with its own Postgres. It stores a user's age group and when they last had each check-up, and works out which check-ups public insurance covers now, or from when. It also stores reminders and says which ones are due.
 
 It knows nothing about Telegram, so other apps could use it too. It stores only facts and works out the coverage on every request, so a changed rule applies to everyone at once. The rules are in `domain/service/CoverageRules.kt`, each with its official source and the date it was last checked.
 
-| Route                             | Does                                               |
-| --------------------------------- | -------------------------------------------------- |
-| `PUT /profiles/{userId}`          | Stores a profile in place of the earlier one       |
-| `GET /profiles/{userId}`          | Returns the profile                                |
-| `DELETE /profiles/{userId}`       | Deletes everything about the user                  |
-| `GET /profiles/{userId}/coverage` | Says which check-ups are covered now, or from when |
-| `GET /actuator/health`            | Says whether the service can reach its database    |
+| Route                                             | Does                                               |
+| ------------------------------------------------- | -------------------------------------------------- |
+| `PUT /profiles/{userId}`                          | Stores a profile in place of the earlier one       |
+| `GET /profiles/{userId}`                          | Returns the profile, with its reminders            |
+| `DELETE /profiles/{userId}`                       | Deletes everything about the user                  |
+| `GET /profiles/{userId}/coverage`                 | Says which check-ups are covered now, or from when |
+| `PUT /profiles/{userId}/reminders/{checkupId}`    | Stores a reminder for a check-up                   |
+| `DELETE /profiles/{userId}/reminders/{checkupId}` | Deletes a reminder                                 |
+| `GET /reminders/due`                              | Lists the reminders whose check-up is covered now  |
+| `GET /actuator/health`                            | Says whether the service can reach its database    |
 
 All routes except the health check need Basic auth, with the username `termin-finder` and `HEALTH_PROFILE_PASSWORD`. A profile looks like this:
 
@@ -83,18 +89,19 @@ bun install
 
 Bun reads environment variables from `.env`.
 
-| Variable                  | Purpose                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `TELEGRAM_BOT_TOKEN`      | Bot token from @BotFather                                                                               |
-| `URL`                     | Public HTTPS address of the app, used for the webhook                                                   |
-| `REDIS_URL`               | Redis connection string, such as `redis://localhost:6379`                                               |
-| `DOCTOLIB_API_URL`        | Doctolib base URL                                                                                       |
-| `PORT`                    | HTTP port, `3001` by default                                                                            |
-| `LOG_LEVEL`               | `error`, `warn`, `info` or `debug`                                                                      |
-| `PRETTY_LOGS`             | `true` for indented JSON logs                                                                           |
-| `ENVIRONMENT`             | Name shown in the REPL prompt                                                                           |
-| `HEALTH_PROFILE_PASSWORD` | Password for the health profile service, at least 32 characters. Create one with `openssl rand -hex 32` |
-| `HEALTH_PROFILE_URL`      | Address of the health profile service, such as `http://localhost:3002`                                  |
+| Variable                  | Purpose                                                                                                                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `TELEGRAM_BOT_TOKEN`      | Bot token from @BotFather                                                                                              |
+| `URL`                     | Public HTTPS address of the app, used for the webhook                                                                  |
+| `REDIS_URL`               | Redis connection string, such as `redis://localhost:6379`                                                              |
+| `DOCTOLIB_API_URL`        | Doctolib base URL                                                                                                      |
+| `PORT`                    | HTTP port, `3001` by default                                                                                           |
+| `LOG_LEVEL`               | `error`, `warn`, `info` or `debug`                                                                                     |
+| `PRETTY_LOGS`             | `true` for indented JSON logs                                                                                          |
+| `ENVIRONMENT`             | Name shown in the REPL prompt                                                                                          |
+| `HEALTH_PROFILE_PASSWORD` | Password for the health profile service, at least 32 characters. Create one with `openssl rand -hex 32`                |
+| `HEALTH_PROFILE_URL`      | Address of the health profile service, such as `http://localhost:3002`                                                 |
+| `HEALTH_PROFILE_TODAY`    | Demo only: the health profile service works out coverage as on this date, such as `2027-01-04`. Leave it out otherwise |
 
 Starting the web app points the bot's webhook at `URL`. Use a separate bot token and Redis for development.
 
@@ -121,16 +128,17 @@ The tunnel address must match `URL`. Check that the app is up with `curl localho
 
 ## Commands
 
-| Command              | Purpose                                        |
-| -------------------- | ---------------------------------------------- |
-| `bun run start`      | Run the web app and restart it on changes      |
-| `bun run prod`       | Run the web app without watching for changes   |
-| `bun run start:jobs` | Run the jobs worker and restart it on changes  |
-| `bun run tunnel`     | Expose port 3001 publicly                      |
-| `bun run repl`       | Open a console with the clients and services   |
-| `bun run lint`       | Type-check with TypeScript and lint with Biome |
-| `bun run format`     | Format and apply safe fixes with Biome         |
-| `bun run test`       | Run the tests                                  |
+| Command              | Purpose                                                                   |
+| -------------------- | ------------------------------------------------------------------------- |
+| `bun run start`      | Run the web app and restart it on changes                                 |
+| `bun run prod`       | Run the web app without watching for changes                              |
+| `bun run start:jobs` | Run the jobs worker and restart it on changes                             |
+| `bun run tunnel`     | Expose port 3001 publicly                                                 |
+| `bun run repl`       | Open a console with the clients and services                              |
+| `bun run reminders`  | Send the due reminders once, outside the schedule. It messages real users |
+| `bun run lint`       | Type-check with TypeScript and lint with Biome                            |
+| `bun run format`     | Format and apply safe fixes with Biome                                    |
+| `bun run test`       | Run the tests                                                             |
 
 For the health profile service, run these from the repository's root folder:
 
@@ -162,6 +170,15 @@ To run only the web app image against an existing Redis:
 docker build . -t termin-finder
 docker run --env-file .env -p 3001:3001 termin-finder
 ```
+
+### Demo: a reminder without waiting
+
+The health profile service can work out coverage as on another day. To show a reminder:
+
+1. In `/checkups`, press "✅ I've had my dentist check-up", then 🔔 for it. It's covered again from the next half-year.
+2. Add `HEALTH_PROFILE_TODAY=2027-01-04` (any day in that half-year) to `.env`, then `docker compose up -d health-profile-service`. Its log warns that the date is fixed. Don't press check-up buttons meanwhile: the bot still uses the real date.
+3. Run `docker compose run --rm worker bun run reminders`. The reminder arrives in Telegram.
+4. Remove `HEALTH_PROFILE_TODAY` from `.env` and run `docker compose up -d health-profile-service` again.
 
 ## Project structure
 
