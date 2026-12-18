@@ -117,7 +117,7 @@ sequenceDiagram
   - It applies the 21-day rule when it replies (AC-4).
   - It returns the text and the three buttons (`termin:covid`, `termin:flu`, `termin:rsv`), or the "not ready" reply.
 - **`bot.ts`**:
-  - `bot.command("trends", …)` calls `trendService.getTrends()`, a new dependency with a default.
+  - `bot.command("trends", …)` calls `commands.trends()`, like every other command. `commands.ts` gains `trendService` and `now` dependencies and builds the reply with `toTrendsReply`.
   - No new button handler: `termin:flu` and `termin:rsv` go through the existing `onServiceButton("termin", search)`.
   - `rejectButton` mentions `/trends`.
 - **`preventive-services.ts`**:
@@ -223,7 +223,7 @@ sequenceDiagram
 - **No `updateTrendsIfMissing`:** at start, the worker queues one job when `getTrends()` returns nothing, so that this run gets the queue's retries too. `getTrends` returning null is tested in the trend service; the worker only wires it.
 - **The run against the real file** (T2, 18 Dec) took 8.5 s and 8 MB of heap. It kept 288 Berlin rows from 13 Nov, and found COVID-19 rising, measured up to 6 Dec.
 - **COVID-19 gets a coverage note too** (T3): the G-BA's directive in force since 29 Oct 2026 covers COVID-19 vaccination as a standard vaccination from 75, and below that only for some people. The intent and the plan had assumed it was covered for every adult. The line in `/trends` now names all three vaccinations; the intent is amended in T5.
-- **`toTrendsReply` takes `now`**, and `bot.ts` gains a `now` dependency, so that the 21-day rule is tested with a fixed date.
+- **`toTrendsReply` takes `now`**, and `commands.ts` gains a `now` dependency, so that the 21-day rule is tested with a fixed date. `/trends` first lived in `bot.ts` and moved to `commands.ts` in the simplify pass, so that the bot only routes.
 - **The 21-day rule counts Berlin calendar days**, so a reply doesn't change with the hour (found by the acceptance verifier).
 - **`/watch` stops offering the general check-up and dentist,** which have no practices (AC-8): the owner's choice.
 - **Consistency fixes the owner asked for along the way** (AC-7, AC-9): practice counts on the `/termin` buttons, check-ups before vaccinations, 🔎 for every search button, COVID-19's Doctolib link in Berlin, and `/start` no longer naming only COVID-19 vaccinations.

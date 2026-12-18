@@ -1,7 +1,7 @@
 import { AMELAG_SOURCE_URL } from "../clients/amelag";
 import type { Button, Reply } from "./commands";
 import { formatDate } from "./message";
-import type { Trend, Trends, VirusId, VirusTrend } from "./trend";
+import { type Trend, type Trends, toLatestDate, type VirusId, type VirusTrend } from "./trend";
 import { TIME_ZONE } from "./watch";
 
 const NOT_READY: Reply = { text: "I don't have the virus trends yet. Please try again later." };
@@ -56,10 +56,7 @@ function toTrendLine({ virusId, trend }: VirusTrend): string {
 
 function toTitle(virusTrends: VirusTrend[]): string {
   const title = "🦠 Virus trends in Berlin's wastewater";
-  const measuredOn = virusTrends
-    .map((virusTrend) => virusTrend.measuredOn ?? "")
-    .toSorted()
-    .at(-1);
+  const measuredOn = toLatestDate(virusTrends.map((virusTrend) => virusTrend.measuredOn));
   if (!measuredOn) return `${title}:`;
   return `${title}, measured up to ${formatDate(toDate(measuredOn))}:`;
 }

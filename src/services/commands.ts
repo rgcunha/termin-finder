@@ -12,6 +12,8 @@ import { type Checkups, checkups as defaultCheckups } from "./checkups";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments, formatDate, formatHours } from "./message";
 import { SearchPausedError } from "./slot";
+import { trendService as defaultTrendService, type TrendService } from "./trends";
+import { toTrendsReply } from "./trends-reply";
 import {
   watchService as defaultWatchService,
   WATCH_DAYS,
@@ -24,6 +26,8 @@ export type CommandsDeps = {
   watchService?: Pick<WatchService, "startWatch" | "stopWatch" | "stopWatches">;
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
   checkups?: Pick<Checkups, "delAnswers">;
+  trendService?: Pick<TrendService, "getTrends">;
+  now?: () => Date;
 };
 
 export type Button = { text: string; action: string };
@@ -37,6 +41,7 @@ export interface ICommands {
   startWatch(chatId: string, serviceId: ServiceId): Promise<Reply>;
   stopWatch(chatId: string, serviceId: ServiceId): Promise<Reply>;
   stop(chatId: string): Promise<Reply>;
+  trends(): Promise<Reply>;
 }
 
 const COOLDOWN_SECONDS = 60;
@@ -46,6 +51,8 @@ function createCommands({
   watchService = defaultWatchService,
   redisClient = defaultRedisClient,
   checkups = defaultCheckups,
+  trendService = defaultTrendService,
+  now = () => new Date(),
 }: CommandsDeps = {}): ICommands {
   async function start(): Promise<Reply> {
     const text = [
@@ -158,6 +165,10 @@ function createCommands({
     };
   }
 
+  async function trends(): Promise<Reply> {
+    return toTrendsReply(await trendService.getTrends(), now());
+  }
+
   return {
     start,
     termin,
@@ -166,6 +177,7 @@ function createCommands({
     startWatch,
     stopWatch,
     stop,
+    trends,
   };
 }
 

@@ -6,6 +6,7 @@ import type { Appointment } from "../appointment";
 import createCheckups from "../checkups";
 import createCommands from "../commands";
 import { SearchPausedError } from "../slot";
+import type { Trends } from "../trend";
 import createWatchService from "../watch";
 
 const chatId = "1";
@@ -18,9 +19,14 @@ const appointment: Appointment = {
 type SetupOptions = {
   search?: (serviceId: ServiceId) => Promise<Appointment[]>;
   countPractices?: (serviceId: ServiceId) => number;
+  trends?: Trends | null;
 };
 
-function setup({ search = async () => [], countPractices = () => 1 }: SetupOptions = {}) {
+function setup({
+  search = async () => [],
+  countPractices = () => 1,
+  trends = null,
+}: SetupOptions = {}) {
   const searchAppointments = mock(search);
   const redis = createFakeRedis();
   const watchService = createWatchService({
@@ -34,6 +40,8 @@ function setup({ search = async () => [], countPractices = () => 1 }: SetupOptio
     watchService,
     redisClient: redis.client,
     checkups,
+    trendService: { getTrends: async () => trends },
+    now: () => new Date("2026-12-18T10:00:00+01:00"),
   });
   return { commands, searchAppointments, watchService, redis, healthProfile };
 }
@@ -242,5 +250,28 @@ describe("/stop", () => {
       "I've stopped checking for you, but I couldn't delete your check-up answers. Please send /stop again later."
     );
     expect(await watchService.getWatches()).toEqual([]);
+  });
+});
+
+describe("/trends", () => {
+  it("shows the stored trends with a search for each vaccination", async () => {
+    const trends: Trends = {
+      viruses: [{ virusId: "covid", trend: "rising", measuredOn: "2026-12-06" }],
+    };
+    const { commands, redis } = setup({ trends });
+
+    const { text, buttons } = await commands.trends();
+
+    expect(text).toContain("• COVID-19: ↗ rising");
+    expect(buttons).toEqual([{ text: "🔎 Find a COVID-19 vaccination", action: "termin:covid" }]);
+    expect(redis.values.size).toBe(0);
+  });
+
+  it("says when there are no trends yet", async () => {
+    const { commands } = setup();
+
+    expect(await commands.trends()).toEqual({
+      text: "I don't have the virus trends yet. Please try again later.",
+    });
   });
 });

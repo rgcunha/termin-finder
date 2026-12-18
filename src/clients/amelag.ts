@@ -52,12 +52,12 @@ function toIndex(headers: string[], name: Column): [Column, number] {
   return [name, index];
 }
 
-function toRow(cell: (name: Column) => string): AmelagRow {
+function toRow(cell: (name: Column) => string, virusType: VirusType): AmelagRow {
   const smoothedLoad = cell("vorhersage");
   return {
     site: cell("standort"),
     date: cell("datum"),
-    virusType: cell("typ") as VirusType,
+    virusType,
     isMeasured: cell("viruslast") !== "NA",
     smoothedLoad: smoothedLoad === "NA" ? null : Number(smoothedLoad),
     residents: Number(cell("einwohner")),
@@ -71,10 +71,13 @@ function createRowParser(headerLine: string): RowParser {
   const headers = headerLine.replace(/\r$/, "").split("\t");
   const indexes = new Map(columnNames.map((name) => toIndex(headers, name)));
   return (line) => {
+    // Most of the 60 MB is other states: skip them before splitting the line.
+    if (!line.includes("\tBE\t")) return null;
     const cells = line.replace(/\r$/, "").split("\t");
     const cell = (name: Column) => cells[indexes.get(name) ?? -1] ?? "";
-    if (cell("bundesland") !== "BE" || !isVirusType(cell("typ"))) return null;
-    return toRow(cell);
+    const virusType = cell("typ");
+    if (cell("bundesland") !== "BE" || !isVirusType(virusType)) return null;
+    return toRow(cell, virusType);
   };
 }
 

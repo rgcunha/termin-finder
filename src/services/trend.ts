@@ -1,6 +1,8 @@
 import type { AmelagRow, VirusType } from "../clients/amelag";
+import type { ServiceId } from "../config/preventive-services";
 
-export type VirusId = "covid" | "flu" | "rsv";
+// Each virus has a vaccination service of the same ID, which its search button opens.
+export type VirusId = Extract<ServiceId, "covid" | "flu" | "rsv">;
 export type Trend = "rising" | "falling" | "steady" | "low" | "unknown";
 // `measuredOn` is the latest measurement in Berlin (YYYY-MM-DD), null without one.
 export type VirusTrend = { virusId: VirusId; trend: Trend; measuredOn: string | null };
@@ -19,7 +21,7 @@ const virusTypesById: Record<VirusId, VirusType[]> = {
   rsv: ["RSV A/B"],
 };
 // A virus with two types takes the stronger trend: flu is rising when influenza A or B is.
-const trendStrengths: Trend[] = ["rising", "steady", "falling", "low", "unknown"];
+const trendStrengths: Trend[] = ["rising", "steady", "falling", "low"];
 
 // One plant's latest measurement and its smoothed load then and 7 days before.
 type SiteChange = {
@@ -37,10 +39,14 @@ function toWeekBefore(date: string): string {
 }
 
 // A plant without a known population can't be weighted, so it's left out.
-function toLatestMeasured(siteRows: AmelagRow[]): AmelagRow | undefined {
-  const measuredRows = siteRows.filter(
-    (row) => row.isMeasured && row.smoothedLoad !== null && Number.isFinite(row.residents)
-  );
+type MeasuredRow = AmelagRow & { smoothedLoad: number };
+
+function isUsableMeasurement(row: AmelagRow): row is MeasuredRow {
+  return row.isMeasured && row.smoothedLoad !== null && Number.isFinite(row.residents);
+}
+
+function toLatestMeasured(siteRows: AmelagRow[]): MeasuredRow | undefined {
+  const measuredRows = siteRows.filter(isUsableMeasurement);
   return measuredRows.toSorted((a, b) => b.date.localeCompare(a.date))[0];
 }
 
@@ -57,7 +63,7 @@ function toSiteChange(siteRows: AmelagRow[]): SiteChange | null {
   const loadBefore = siteRows.find((row) => row.date === weekBefore)?.smoothedLoad ?? null;
   if (loadBefore === null || hasLabChange(siteRows, weekBefore, latest.date)) return null;
   const { residents, date: measuredOn, isBelowLimit, smoothedLoad } = latest;
-  return { measuredOn, residents, load: smoothedLoad ?? 0, loadBefore, isBelowLimit };
+  return { measuredOn, residents, load: smoothedLoad, loadBefore, isBelowLimit };
 }
 
 function toSiteChanges(rows: AmelagRow[]): SiteChange[] {
@@ -82,7 +88,7 @@ function toTrend(siteChanges: SiteChange[]): Trend {
   return "steady";
 }
 
-function toLatestDate(dates: (string | null)[]): string | null {
+export function toLatestDate(dates: (string | null)[]): string | null {
   return (
     dates
       .filter((date) => date !== null)
