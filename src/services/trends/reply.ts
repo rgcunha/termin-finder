@@ -1,8 +1,8 @@
-import { AMELAG_SOURCE_URL } from "../clients/amelag";
-import type { Button, Reply } from "./commands";
-import { formatDate } from "./message";
+import { AMELAG_SOURCE_URL } from "../../clients/amelag";
+import { TIME_ZONE } from "../../config/time-zone";
+import { formatDate } from "../message";
+import type { Button, Reply } from "../reply";
 import { type Trend, type Trends, toLatestDate, type VirusId, type VirusTrend } from "./trend";
-import { TIME_ZONE } from "./watch";
 
 const NOT_READY: Reply = { text: "I don't have the virus trends yet. Please try again later." };
 // Older measurements say little about this week.

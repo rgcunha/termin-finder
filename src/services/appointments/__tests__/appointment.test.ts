@@ -1,12 +1,12 @@
 import { describe, expect, it, mock } from "bun:test";
-import { createFakeRedis } from "../../clients/__tests__/fake-redis";
+import { createFakeRedis } from "../../../clients/__tests__/fake-redis";
 import {
   type AvailabilitySearchParams,
   type AvailabilitySearchResults,
   DoctolibBlockedError,
-} from "../../clients/doctolib";
-import type { Practice } from "../../config/practices";
-import type { ServiceId } from "../../config/preventive-services";
+} from "../../../clients/doctolib";
+import type { Practice } from "../../../config/practices";
+import type { ServiceId } from "../../../config/preventive-services";
 import createAppointmentService from "../appointment";
 import createSlotService, { SearchPausedError } from "../slot";
 

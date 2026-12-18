@@ -4,9 +4,11 @@ import {
   HealthProfileError,
   type IClient as IHealthProfileClient,
   type Profile,
-} from "../clients/health-profile";
-import type { CheckupId } from "../config/preventive-services";
-import { toConsentReply, toOverviewReply } from "./checkup-overview";
+} from "../../clients/health-profile";
+import type { CheckupId } from "../../config/preventive-services";
+import { logger as defaultLogger, type ILogger } from "../logger";
+import type { Reply } from "../reply";
+import { toConsentReply, toOverviewReply } from "./overview";
 import {
   type Answers,
   parseAnswers as parseAnswersAt,
@@ -14,9 +16,7 @@ import {
   toCurrentPeriod,
   toNextQuestion,
   toProfile,
-} from "./checkup-questions";
-import type { Reply } from "./commands";
-import { logger as defaultLogger, type ILogger } from "./logger";
+} from "./questions";
 
 export type Checkups = {
   showCheckups(chatId: string): Promise<Reply>;

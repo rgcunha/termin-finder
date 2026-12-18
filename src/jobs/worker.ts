@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import Queue from "bull";
 import { client as healthProfileClient } from "../clients/health-profile";
-import { appointmentService } from "../services/appointment";
+import { appointmentService } from "../services/appointments/appointment";
+import { watchService } from "../services/appointments/watch";
 import { botService } from "../services/bot";
 import { logger } from "../services/logger";
 import { trendService } from "../services/trends";
-import { watchService } from "../services/watch";
 import createAppointmentSearchProcessor from "./processors/appointment-search";
 import createHealthCheckProcessor from "./processors/health";
 import createRemindersProcessor from "./processors/reminders";

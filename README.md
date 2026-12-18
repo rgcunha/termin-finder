@@ -189,13 +189,17 @@ The health profile service can work out coverage as on another day. To show a re
 
 ## Project structure
 
-| Path                      | Contents                                                               |
-| ------------------------- | ---------------------------------------------------------------------- |
-| `src/index.ts`            | Web app entry point: startup and shutdown                              |
-| `src/server.ts`           | Express server: webhook and `GET /api/health`                          |
-| `src/services/`           | Bot, appointment search, watches, check-ups, virus trends, logging     |
-| `src/clients/`            | Doctolib, Redis, health profile and AMELAG clients                     |
-| `src/config/`             | The preventive services and their practices                            |
-| `src/jobs/`               | Jobs worker: appointment search, reminders, virus trends, health check |
-| `bin/repl.ts`             | Interactive console                                                    |
-| `health-profile-service/` | Health profile service, in Kotlin with Spring Boot                     |
+| Path                         | Contents                                                                                |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| `src/index.ts`               | Web app entry point: startup and shutdown                                               |
+| `src/server.ts`              | Express server: webhook and `GET /api/health`                                           |
+| `src/services/bot/`          | Telegram: commands, buttons and messages from the jobs worker                           |
+| `src/services/appointments/` | Doctolib search (`slot.ts` per practice, `appointment.ts` across practices) and watches |
+| `src/services/checkups/`     | `/checkups`: consent, questions, overview and reminders                                 |
+| `src/services/trends/`       | `/trends`: the trend rule, the stored trends and the reply                              |
+| `src/services/`              | Shared: replies to commands (`commands.ts`), message formatting, logging                |
+| `src/clients/`               | Doctolib, Redis, health profile and AMELAG clients                                      |
+| `src/config/`                | The preventive services, their practices and the time zone                              |
+| `src/jobs/`                  | Jobs worker: appointment search, reminders, virus trends, health check                  |
+| `bin/repl.ts`                | Interactive console                                                                     |
+| `health-profile-service/`    | Health profile service, in Kotlin with Spring Boot                                      |

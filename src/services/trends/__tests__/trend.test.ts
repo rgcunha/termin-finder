@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { AmelagRow } from "../../clients/amelag";
+import type { AmelagRow } from "../../../clients/amelag";
 import { toTrends } from "../trend";
 
 type SiteWeek = {

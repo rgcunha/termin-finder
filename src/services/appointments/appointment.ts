@@ -1,6 +1,6 @@
-import { practices as defaultPractices, type Practice } from "../config/practices";
-import type { ServiceId } from "../config/preventive-services";
-import { errorMessage, logger } from "./logger";
+import { practices as defaultPractices, type Practice } from "../../config/practices";
+import type { ServiceId } from "../../config/preventive-services";
+import { errorMessage, logger } from "../logger";
 import {
   byTime,
   slotService as defaultSlotService,

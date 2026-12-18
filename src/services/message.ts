@@ -4,8 +4,8 @@ import {
   type PreventiveService,
   preventiveServices,
 } from "../config/preventive-services";
-import type { Appointment } from "./appointment";
-import { TIME_ZONE } from "./watch";
+import { TIME_ZONE } from "../config/time-zone";
+import type { Appointment } from "./appointments/appointment";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",

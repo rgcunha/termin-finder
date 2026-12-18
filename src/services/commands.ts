@@ -7,19 +7,20 @@ import {
 import {
   type AppointmentService,
   appointmentService as defaultAppointmentService,
-} from "./appointment";
-import { type Checkups, checkups as defaultCheckups } from "./checkups";
-import { errorMessage, logger } from "./logger";
-import { formatAppointments, formatDate, formatHours } from "./message";
-import { SearchPausedError } from "./slot";
-import { trendService as defaultTrendService, type TrendService } from "./trends";
-import { toTrendsReply } from "./trends-reply";
+} from "./appointments/appointment";
+import { SearchPausedError } from "./appointments/slot";
 import {
   watchService as defaultWatchService,
   WATCH_DAYS,
   WATCH_HOURS,
   type WatchService,
-} from "./watch";
+} from "./appointments/watch";
+import { type Checkups, checkups as defaultCheckups } from "./checkups";
+import { errorMessage, logger } from "./logger";
+import { formatAppointments, formatDate, formatHours } from "./message";
+import type { Reply } from "./reply";
+import { trendService as defaultTrendService, type TrendService } from "./trends";
+import { toTrendsReply } from "./trends/reply";
 
 export type CommandsDeps = {
   appointmentService?: AppointmentService;
@@ -29,9 +30,6 @@ export type CommandsDeps = {
   trendService?: Pick<TrendService, "getTrends">;
   now?: () => Date;
 };
-
-export type Button = { text: string; action: string };
-export type Reply = { text: string; buttons?: Button[] };
 
 export interface ICommands {
   start(): Promise<Reply>;

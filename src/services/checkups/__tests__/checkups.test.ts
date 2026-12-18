@@ -1,8 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
-import { createFakeHealthProfile } from "../../clients/__tests__/fake-health-profile";
-import type { Coverage, Profile } from "../../clients/health-profile";
-import type { Answers } from "../checkup-questions";
-import createCheckups, { type Checkups } from "../checkups";
+import { createFakeHealthProfile } from "../../../clients/__tests__/fake-health-profile";
+import type { Coverage, Profile } from "../../../clients/health-profile";
+import createCheckups, { type Checkups } from "..";
+import type { Answers } from "../questions";
 
 const chatId = "424242";
 const profile: Profile = { ageGroup: "35-59", lastCheckups: { skin: "2025" } };

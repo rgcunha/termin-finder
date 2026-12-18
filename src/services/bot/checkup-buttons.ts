@@ -1,7 +1,7 @@
 import type { Context, Telegraf } from "telegraf";
-import { type CheckupId, isCheckupId } from "../config/preventive-services";
-import type { Checkups } from "./checkups";
-import type { Reply } from "./commands";
+import { type CheckupId, isCheckupId } from "../../config/preventive-services";
+import type { Checkups } from "../checkups";
+import type { Reply } from "../reply";
 import { editReply, getChatId, reply } from "./telegram-reply";
 
 export type CheckupButtonsDeps = {

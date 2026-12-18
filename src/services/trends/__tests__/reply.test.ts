@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { toTrendsReply } from "../reply";
 import type { Trends, VirusTrend } from "../trend";
-import { toTrendsReply } from "../trends-reply";
 
 // The real trends of 6 December 2026.
 const trends: Trends = {

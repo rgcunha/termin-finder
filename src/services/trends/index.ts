@@ -1,5 +1,5 @@
-import { client as defaultAmelagClient, type IClient as IAmelagClient } from "../clients/amelag";
-import { client as defaultRedisClient, type IClient as IRedisClient } from "../clients/redis";
+import { client as defaultAmelagClient, type IClient as IAmelagClient } from "../../clients/amelag";
+import { client as defaultRedisClient, type IClient as IRedisClient } from "../../clients/redis";
 import { type Trends, toTrends } from "./trend";
 
 export type TrendService = {

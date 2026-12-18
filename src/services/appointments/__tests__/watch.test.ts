@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createFakeRedis } from "../../clients/__tests__/fake-redis";
+import { createFakeRedis } from "../../../clients/__tests__/fake-redis";
 import createWatchService from "../watch";
 
 const chatId = "1";

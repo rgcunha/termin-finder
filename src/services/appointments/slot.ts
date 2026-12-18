@@ -4,10 +4,10 @@ import {
   DoctolibBlockedError,
   client as defaultDoctolibClient,
   type IClient as IDoctolibClient,
-} from "../clients/doctolib";
-import { client as defaultRedisClient, type IClient as IRedisClient } from "../clients/redis";
-import type { Practice } from "../config/practices";
-import { errorMessage, logger } from "./logger";
+} from "../../clients/doctolib";
+import { client as defaultRedisClient, type IClient as IRedisClient } from "../../clients/redis";
+import type { Practice } from "../../config/practices";
+import { errorMessage, logger } from "../logger";
 
 export type SlotService = {
   searchSlots(practice: Practice): Promise<string[]>;
