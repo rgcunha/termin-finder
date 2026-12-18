@@ -78,6 +78,37 @@ class LogPrivacyIntTest
         }
 
         @Test
+        fun `keeps reminders out of the logs`(output: CapturedOutput) {
+            assertPutAnswers(200, """{"ageGroup":"35-59","lastCheckups":{"dentist":"2001-H1"}}""")
+            client
+                .put()
+                .uri("/profiles/$USER_ID/reminders/dentist")
+                .exchange()
+                .expectStatus()
+                .isNoContent
+            client
+                .put()
+                .uri("/profiles/$USER_ID/reminders/secret-value")
+                .exchange()
+                .expectStatus()
+                .isBadRequest
+            client
+                .get()
+                .uri("/reminders/due")
+                .exchange()
+                .expectStatus()
+                .isOk
+            client
+                .delete()
+                .uri("/profiles/$USER_ID")
+                .exchange()
+                .expectStatus()
+                .isNoContent
+
+            assertPrivate(output)
+        }
+
+        @Test
         fun `keeps rejected requests out of the logs`(output: CapturedOutput) {
             assertPutAnswers(400, "secret-value")
             assertPutAnswers(400, """{"ageGroup":"secret-value","lastCheckups":{}}""")

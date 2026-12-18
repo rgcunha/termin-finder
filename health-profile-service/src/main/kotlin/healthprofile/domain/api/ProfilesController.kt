@@ -30,7 +30,7 @@ class ProfilesController(
     @GetMapping
     fun getProfile(
         @PathVariable userId: String,
-    ): ProfileDTO = profileService.getProfile(userId).toDTO()
+    ): ProfileDTO = profileService.getProfile(userId).toDTO(profileService.getReminders(userId))
 
     @DeleteMapping
     @ResponseStatus(NO_CONTENT)

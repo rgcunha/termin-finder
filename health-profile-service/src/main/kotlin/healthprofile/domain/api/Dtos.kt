@@ -8,6 +8,13 @@ import java.time.LocalDate
 data class ProfileDTO(
     val ageGroup: AgeGroup,
     val lastCheckups: Map<CheckupId, Period>,
+    // Only in answers: a PUT ignores it, and reminders have their own routes.
+    val reminders: Set<CheckupId> = emptySet(),
+)
+
+data class DueReminderDTO(
+    val userId: String,
+    val checkupId: CheckupId,
 )
 
 data class CoverageDTO(
