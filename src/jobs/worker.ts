@@ -4,11 +4,20 @@ import { client as healthProfileClient } from "../clients/health-profile";
 import { appointmentService } from "../services/appointment";
 import { botService } from "../services/bot";
 import { logger } from "../services/logger";
+import { trendService } from "../services/trends";
 import { watchService } from "../services/watch";
 import createAppointmentSearchProcessor from "./processors/appointment-search";
 import createHealthCheckProcessor from "./processors/health";
 import createRemindersProcessor from "./processors/reminders";
-import { HEALTH_SCHEDULE, REMINDERS_SCHEDULE, type Repeat, SEARCH_SCHEDULE } from "./schedules";
+import createTrendsProcessor from "./processors/trends";
+import {
+  HEALTH_SCHEDULE,
+  REMINDERS_SCHEDULE,
+  type Repeat,
+  SEARCH_SCHEDULE,
+  TRENDS_RETRY,
+  TRENDS_SCHEDULE,
+} from "./schedules";
 
 export interface IWorker {
   start(): Promise<void>;
@@ -30,8 +39,12 @@ function createWorker(): IWorker {
     });
   }
 
-  function createQueue(name: string, execute: (job: Queue.Job) => Promise<void>): Queue.Queue {
-    const defaultJobOptions = { removeOnComplete: 100, removeOnFail: 100 };
+  function createQueue(
+    name: string,
+    execute: (job: Queue.Job) => Promise<void>,
+    jobOptions: Queue.JobOptions = {}
+  ): Queue.Queue {
+    const defaultJobOptions = { removeOnComplete: 100, removeOnFail: 100, ...jobOptions };
     const queue = new Queue(name, process.env.REDIS_URL as string, { defaultJobOptions });
     logFailures(queue);
     queue.process(maxJobsPerWorker, execute);
@@ -92,9 +105,19 @@ function createWorker(): IWorker {
     await schedule(queue, {}, REMINDERS_SCHEDULE);
   }
 
+  // Also once at start without stored trends, so that /trends works on a new setup.
+  async function startTrends(): Promise<void> {
+    const processor = createTrendsProcessor({ trendService });
+    const queue = createQueue("trends", processor.execute, TRENDS_RETRY);
+    await schedule(queue, {}, TRENDS_SCHEDULE);
+    const trends = await trendService.getTrends();
+    if (!trends) await queue.add({});
+  }
+
   async function start(): Promise<void> {
     await startAppointmentSearch();
     await startReminders();
+    await startTrends();
     await startHealthCheck();
     logger.info("worker ready");
   }

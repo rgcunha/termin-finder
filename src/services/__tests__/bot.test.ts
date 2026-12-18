@@ -52,6 +52,7 @@ function setup() {
       async (_chatId: string, _serviceId: ServiceId): Promise<Reply> => ({ text: "stopped" })
     ),
     stop: mock(async (_chatId: string): Promise<Reply> => ({ text: "stop reply" })),
+    trends: mock(async (): Promise<Reply> => ({ text: "trends reply" })),
   };
   const checkups = {
     showCheckups: mock(async (_chatId: string): Promise<Reply> => ({ text: "checkups reply" })),
@@ -81,7 +82,7 @@ function setup() {
 const getMethods = () => telegram.calls.map(({ method }) => method);
 
 describe("commands", () => {
-  it.each(["start", "termin", "watch", "stop"])("answers /%s", async (name) => {
+  it.each(["start", "termin", "watch", "stop", "trends"])("answers /%s", async (name) => {
     const { service } = setup();
 
     await service.handleUpdate(command(`/${name}`));
@@ -267,7 +268,7 @@ describe("check-up buttons", () => {
 
     expect(checkups.answer).not.toHaveBeenCalled();
     expect(telegram.calls[1].payload.text).toBe(
-      "This button no longer works. Send /termin, /watch or /checkups."
+      "This button no longer works. Send /termin, /watch, /checkups or /trends."
     );
   });
 });

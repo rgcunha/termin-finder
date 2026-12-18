@@ -10,15 +10,20 @@ A Telegram bot (@TerminFinderBot) that finds free appointments for preventive se
 | `/termin`   | Asks for a service and shows up to 3 free slots at each practice, with booking links                       |
 | `/watch`    | Asks for a service, checks it 3 times a day for 3 days and sends new free slots                            |
 | `/checkups` | Shows which check-ups public insurance covers for the user now, and from when the others are covered again |
+| `/trends`   | Shows whether COVID-19, flu and RSV are rising in Berlin's wastewater, with a search for each vaccination  |
 | `/stop`     | Ends all checks and deletes the user's data, including their check-up answers                              |
 
 A user can watch several services at once. Each watch runs for 3 days, because the bot can't know whether a user has booked. It only sends a message when there are slots the user has not seen yet. The message lists everything that is free and marks the new slots, and each message has a button to stop that watch. After 3 days the bot asks whether to keep checking for 3 more.
 
-A service without practices replies with a link to Doctolib instead.
+`/termin` lists the check-ups, then the vaccinations (COVID-19, flu and RSV). Each button says how many practices the bot searches, or "Doctolib link" when it has none: such a service replies with a Doctolib search in Berlin instead. `/watch` lists only the services with practices.
 
 `/checkups` first asks for consent, then for the user's age group and when they last had a skin cancer screening, a general check-up and a dentist check-up. It stores the answers in the health profile service only after the last one. The overview says what insurance covers, with the official source of each rule, and never says that someone needs a check-up. For each check-up covered now it has a button to search for it, as `/termin` does, and one to record that the user has had it. "Change answers" asks the questions again.
 
 A check-up that is covered again from a later year or half-year has a 🔔 button: the bot then sends one message on the morning it is covered again, with a button to search for it. 🔕 cancels a reminder. Reminders are stored with the answers, and `/stop` deletes them too.
+
+`/trends` shows, for COVID-19, flu and RSV, whether the virus load in Berlin's wastewater is rising, falling or steady, with the date of the latest measurement. It names its source, the Robert Koch Institute's [AMELAG wastewater surveillance](https://github.com/robert-koch-institut/Abwassersurveillance_AMELAG) (CC BY 4.0), says what public insurance covers for each vaccination, and has a search button for each. It never says that someone should get vaccinated, and stores nothing about the user. For the full picture, see the RKI's [weekly report](https://robert-koch-institut.github.io/Abwassersurveillance_AMELAG_-_Wochenbericht/).
+
+The trend is the bot's own rule, because the RKI publishes no trend label. For each of Berlin's treatment plants it takes the RKI's smoothed curve on the day of the latest measurement and 7 days before, weighted by the people connected to the plant: +20 % or more is rising, −20 % or less is falling, anything between is steady. A plant whose lab changed during that week is left out. Flu takes the stronger trend of influenza A and B. When at least half of the plants measure below the limit of quantification, the trend says "hardly detectable"; a measurement older than 21 days says "no recent data".
 
 The bot never books anything, and only answers in private chats.
 
@@ -30,6 +35,7 @@ The project runs as two processes that share a Redis instance:
 - **Jobs worker** (`src/jobs/`): runs scheduled jobs with [Bull](https://github.com/OptimalBits/bull), a Redis-backed job queue.
   - **Appointment search**, every day at 9:00, 13:00 and 18:00 Berlin time: searches each watched service once for everyone watching it, and not at all when nobody is.
   - **Reminders**, every day at 10:00 Berlin time: asks the health profile service which reminders are due, sends each one and deletes it.
+  - **Virus trends**, every day at 7:00 Berlin time, and once at start when none are stored: streams the AMELAG file (about 60 MB) from GitHub, keeps Berlin's last 5 weeks, and stores the trends in Redis for 8 days. A failed download is tried twice more; the trends stored before stay until then.
   - **Health check**, every minute: requests `URL/api/health`, to confirm the web app is reachable from outside.
 
 ### Health profile service
@@ -102,6 +108,7 @@ Bun reads environment variables from `.env`.
 | `HEALTH_PROFILE_PASSWORD` | Password for the health profile service, at least 32 characters. Create one with `openssl rand -hex 32`                |
 | `HEALTH_PROFILE_URL`      | Address of the health profile service, such as `http://localhost:3002`                                                 |
 | `HEALTH_PROFILE_TODAY`    | Demo only: the health profile service works out coverage as on this date, such as `2027-01-04`. Leave it out otherwise |
+| `AMELAG_URL`              | Optional: where the worker downloads the RKI's wastewater data. The file on GitHub by default                          |
 
 Starting the web app points the bot's webhook at `URL`. Use a separate bot token and Redis for development.
 
@@ -182,13 +189,13 @@ The health profile service can work out coverage as on another day. To show a re
 
 ## Project structure
 
-| Path                      | Contents                                             |
-| ------------------------- | ---------------------------------------------------- |
-| `src/index.ts`            | Web app entry point: startup and shutdown            |
-| `src/server.ts`           | Express server: webhook and `GET /api/health`        |
-| `src/services/`           | Bot, appointment search, watches, check-ups, logging |
-| `src/clients/`            | Doctolib, Redis and health profile clients           |
-| `src/config/`             | The preventive services and their practices          |
-| `src/jobs/`               | Jobs worker: appointment search, health check        |
-| `bin/repl.ts`             | Interactive console                                  |
-| `health-profile-service/` | Health profile service, in Kotlin with Spring Boot   |
+| Path                      | Contents                                                               |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `src/index.ts`            | Web app entry point: startup and shutdown                              |
+| `src/server.ts`           | Express server: webhook and `GET /api/health`                          |
+| `src/services/`           | Bot, appointment search, watches, check-ups, virus trends, logging     |
+| `src/clients/`            | Doctolib, Redis, health profile and AMELAG clients                     |
+| `src/config/`             | The preventive services and their practices                            |
+| `src/jobs/`               | Jobs worker: appointment search, reminders, virus trends, health check |
+| `bin/repl.ts`             | Interactive console                                                    |
+| `health-profile-service/` | Health profile service, in Kotlin with Spring Boot                     |

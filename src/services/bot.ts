@@ -120,7 +120,9 @@ function createBotService({
 
   async function rejectButton(ctx: Context): Promise<void> {
     await ctx.answerCbQuery();
-    await reply(ctx, { text: "This button no longer works. Send /termin, /watch or /checkups." });
+    await reply(ctx, {
+      text: "This button no longer works. Send /termin, /watch, /checkups or /trends.",
+    });
   }
 
   // Service buttons are named "<action>:<service>".
@@ -140,6 +142,7 @@ function createBotService({
     bot.command("termin", async (ctx) => reply(ctx, await commands.termin()));
     bot.command("watch", async (ctx) => reply(ctx, await commands.watch()));
     bot.command("checkups", async (ctx) => reply(ctx, await checkups.showCheckups(getChatId(ctx))));
+    bot.command("trends", async (ctx) => reply(ctx, await commands.trends()));
     bot.command("stop", async (ctx) => reply(ctx, await commands.stop(getChatId(ctx))));
   }
 

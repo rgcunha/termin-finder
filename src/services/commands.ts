@@ -12,6 +12,8 @@ import { type Checkups, checkups as defaultCheckups } from "./checkups";
 import { errorMessage, logger } from "./logger";
 import { formatAppointments, formatDate, formatHours } from "./message";
 import { SearchPausedError } from "./slot";
+import { trendService as defaultTrendService, type TrendService } from "./trends";
+import { toTrendsReply } from "./trends-reply";
 import {
   watchService as defaultWatchService,
   WATCH_DAYS,
@@ -24,6 +26,8 @@ export type CommandsDeps = {
   watchService?: Pick<WatchService, "startWatch" | "stopWatch" | "stopWatches">;
   redisClient?: Pick<IRedisClient, "setKeyIfAbsent">;
   checkups?: Pick<Checkups, "delAnswers">;
+  trendService?: Pick<TrendService, "getTrends">;
+  now?: () => Date;
 };
 
 export type Button = { text: string; action: string };
@@ -37,6 +41,7 @@ export interface ICommands {
   startWatch(chatId: string, serviceId: ServiceId): Promise<Reply>;
   stopWatch(chatId: string, serviceId: ServiceId): Promise<Reply>;
   stop(chatId: string): Promise<Reply>;
+  trends(): Promise<Reply>;
 }
 
 const COOLDOWN_SECONDS = 60;
@@ -46,14 +51,17 @@ function createCommands({
   watchService = defaultWatchService,
   redisClient = defaultRedisClient,
   checkups = defaultCheckups,
+  trendService = defaultTrendService,
+  now = () => new Date(),
 }: CommandsDeps = {}): ICommands {
   async function start(): Promise<Reply> {
     const text = [
-      "👋 I look for free appointments for preventive check-ups and COVID-19 vaccinations in Berlin, for people with public insurance.",
+      "👋 I look for free appointments for preventive check-ups and vaccinations in Berlin, for people with public insurance.",
       [
         "/termin shows the next free slots for a service you choose",
         `/watch checks a service ${WATCH_HOURS.length} times a day for ${WATCH_DAYS} days and sends you new free slots`,
         "/checkups shows which check-ups public insurance covers for you, and from when",
+        "/trends shows whether COVID-19, flu and RSV are rising in Berlin's wastewater",
         "/stop ends all checks and deletes your data",
       ].join("\n"),
       "I never book anything: you get a link to book on Doctolib yourself.",
@@ -61,15 +69,23 @@ function createCommands({
     return { text };
   }
 
-  function toServiceButtons(command: string): Button[] {
-    return Object.values(preventiveServices).map(({ id, name }) => ({
-      text: name,
-      action: `${command}:${id}`,
-    }));
+  // Says before the tap whether the bot searches practices or only links to Doctolib.
+  function toPracticesLabel(serviceId: ServiceId): string {
+    const practiceCount = appointmentService.countPractices(serviceId);
+    if (practiceCount === 0) return "Doctolib link";
+    return practiceCount === 1 ? "1 practice" : `${practiceCount} practices`;
   }
 
   async function termin(): Promise<Reply> {
-    return { text: "What would you like to book?", buttons: toServiceButtons("termin") };
+    const buttons = Object.values(preventiveServices).map(({ id, name }) => ({
+      text: `${name} · ${toPracticesLabel(id)}`,
+      action: `termin:${id}`,
+    }));
+    return { text: "What would you like to book?", buttons };
+  }
+
+  function hasPractices(serviceId: ServiceId): boolean {
+    return appointmentService.countPractices(serviceId) > 0;
   }
 
   // Returns false while the cooldown of an earlier search is still running.
@@ -106,7 +122,7 @@ function createCommands({
 
   async function search(chatId: string, serviceId: ServiceId): Promise<Reply> {
     const service = preventiveServices[serviceId];
-    if (!appointmentService.hasPractices(serviceId)) return explainNoPractices(service);
+    if (!hasPractices(serviceId)) return explainNoPractices(service);
     const canSearch = await startCooldown(chatId);
     if (!canSearch) return { text: "You can search once a minute. Please try again in a moment." };
     try {
@@ -116,13 +132,16 @@ function createCommands({
     }
   }
 
+  // Only services with practices: without them there is nothing to check.
   async function watch(): Promise<Reply> {
-    return { text: "What should I keep looking for?", buttons: toServiceButtons("watch") };
+    const services = Object.values(preventiveServices).filter(({ id }) => hasPractices(id));
+    const buttons = services.map(({ id, name }) => ({ text: name, action: `watch:${id}` }));
+    return { text: "What should I keep looking for?", buttons };
   }
 
   async function startWatch(chatId: string, serviceId: ServiceId): Promise<Reply> {
     const service = preventiveServices[serviceId];
-    if (!appointmentService.hasPractices(serviceId)) return explainNoPractices(service);
+    if (!hasPractices(serviceId)) return explainNoPractices(service);
     const { endsAt } = await watchService.startWatch(chatId, serviceId);
     const endDate = formatDate(new Date(endsAt));
     return {
@@ -146,6 +165,10 @@ function createCommands({
     };
   }
 
+  async function trends(): Promise<Reply> {
+    return toTrendsReply(await trendService.getTrends(), now());
+  }
+
   return {
     start,
     termin,
@@ -154,6 +177,7 @@ function createCommands({
     startWatch,
     stopWatch,
     stop,
+    trends,
   };
 }
 

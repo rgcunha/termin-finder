@@ -18,7 +18,7 @@ export type Appointment = {
 
 export type AppointmentService = {
   searchAppointments(serviceId: ServiceId): Promise<Appointment[]>;
-  hasPractices(serviceId: ServiceId): boolean;
+  countPractices(serviceId: ServiceId): number;
 };
 
 export type AppointmentServiceDeps = {
@@ -82,8 +82,8 @@ function createAppointmentService({
     return practices.filter((practice) => practice.serviceId === serviceId);
   }
 
-  function hasPractices(serviceId: ServiceId): boolean {
-    return getPractices(serviceId).length > 0;
+  function countPractices(serviceId: ServiceId): number {
+    return getPractices(serviceId).length;
   }
 
   async function searchAppointments(serviceId: ServiceId): Promise<Appointment[]> {
@@ -97,7 +97,7 @@ function createAppointmentService({
 
   return {
     searchAppointments,
-    hasPractices,
+    countPractices,
   };
 }
 

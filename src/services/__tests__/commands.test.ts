@@ -6,6 +6,7 @@ import type { Appointment } from "../appointment";
 import createCheckups from "../checkups";
 import createCommands from "../commands";
 import { SearchPausedError } from "../slot";
+import type { Trends } from "../trend";
 import createWatchService from "../watch";
 
 const chatId = "1";
@@ -17,10 +18,15 @@ const appointment: Appointment = {
 
 type SetupOptions = {
   search?: (serviceId: ServiceId) => Promise<Appointment[]>;
-  hasPractices?: () => boolean;
+  countPractices?: (serviceId: ServiceId) => number;
+  trends?: Trends | null;
 };
 
-function setup({ search = async () => [], hasPractices = () => true }: SetupOptions = {}) {
+function setup({
+  search = async () => [],
+  countPractices = () => 1,
+  trends = null,
+}: SetupOptions = {}) {
   const searchAppointments = mock(search);
   const redis = createFakeRedis();
   const watchService = createWatchService({
@@ -30,10 +36,12 @@ function setup({ search = async () => [], hasPractices = () => true }: SetupOpti
   const healthProfile = createFakeHealthProfile();
   const checkups = createCheckups({ healthProfileClient: healthProfile.client });
   const commands = createCommands({
-    appointmentService: { searchAppointments, hasPractices },
+    appointmentService: { searchAppointments, countPractices },
     watchService,
     redisClient: redis.client,
     checkups,
+    trendService: { getTrends: async () => trends },
+    now: () => new Date("2026-12-18T10:00:00+01:00"),
   });
   return { commands, searchAppointments, watchService, redis, healthProfile };
 }
@@ -44,26 +52,32 @@ describe("/start", () => {
 
     const { text } = await commands.start();
 
-    expect(text).toContain("preventive check-ups and COVID-19 vaccinations");
+    expect(text).toContain("preventive check-ups and vaccinations");
     expect(text).toContain("/termin");
     expect(text).toContain("/watch");
     expect(text).toContain("/checkups");
+    expect(text).toContain("/trends");
     expect(text).toContain("/stop");
     expect(redis.values.size).toBe(0);
   });
 });
 
 describe("/termin", () => {
-  it("lists the services without searching or starting the cooldown", async () => {
-    const { commands, searchAppointments, redis } = setup();
+  it("lists check-ups, then vaccinations, each with its practices, without searching", async () => {
+    const practiceCounts: Partial<Record<ServiceId, number>> = { skin: 2, covid: 1 };
+    const { commands, searchAppointments, redis } = setup({
+      countPractices: (serviceId) => practiceCounts[serviceId] ?? 0,
+    });
 
     const { buttons } = await commands.termin();
 
     expect(buttons).toEqual([
-      { text: "Skin cancer screening", action: "termin:skin" },
-      { text: "General check-up", action: "termin:checkup" },
-      { text: "Dentist check-up", action: "termin:dentist" },
-      { text: "COVID-19 vaccination", action: "termin:covid" },
+      { text: "Skin cancer screening · 2 practices", action: "termin:skin" },
+      { text: "General check-up · Doctolib link", action: "termin:checkup" },
+      { text: "Dentist check-up · Doctolib link", action: "termin:dentist" },
+      { text: "COVID-19 vaccination · 1 practice", action: "termin:covid" },
+      { text: "Flu vaccination · Doctolib link", action: "termin:flu" },
+      { text: "RSV vaccination · Doctolib link", action: "termin:rsv" },
     ]);
     expect(searchAppointments).not.toHaveBeenCalled();
     expect(redis.values.size).toBe(0);
@@ -91,8 +105,30 @@ describe("choosing a service in /termin", () => {
     expect(buttons).toEqual([{ text: "Keep looking for 3 days", action: "watch:skin" }]);
   });
 
+  it.each(["flu", "rsv"] as const)(
+    "links to a Doctolib search in Berlin for %s",
+    async (serviceId) => {
+      const { commands, searchAppointments } = setup({ countPractices: () => 0 });
+
+      const { text } = await commands.search(chatId, serviceId);
+
+      expect(text).toBe(
+        `${preventiveServices[serviceId].name}: I don't know any practices for this yet. You can look on Doctolib: ${preventiveServices[serviceId].searchUrl}`
+      );
+      expect(searchAppointments).not.toHaveBeenCalled();
+    }
+  );
+
+  it("searches Berlin in every Doctolib link", () => {
+    const searchUrls = Object.values(preventiveServices).map(({ searchUrl }) => searchUrl);
+
+    expect(searchUrls.every((searchUrl) => /\/berlin\b|location=berlin\b/.test(searchUrl))).toBe(
+      true
+    );
+  });
+
   it("links to Doctolib when the service has no practices yet", async () => {
-    const { commands, searchAppointments, redis } = setup({ hasPractices: () => false });
+    const { commands, searchAppointments, redis } = setup({ countPractices: () => 0 });
 
     const { text } = await commands.search(chatId, "dentist");
 
@@ -133,16 +169,16 @@ describe("choosing a service in /termin", () => {
 });
 
 describe("/watch", () => {
-  it("lists the services without starting a watch", async () => {
-    const { commands, redis } = setup();
+  it("lists only the services with practices, without starting a watch", async () => {
+    const { commands, redis } = setup({
+      countPractices: (serviceId) => (["skin", "covid"].includes(serviceId) ? 2 : 0),
+    });
 
     const { buttons = [] } = await commands.watch();
 
-    expect(buttons.map(({ action }) => action)).toEqual([
-      "watch:skin",
-      "watch:checkup",
-      "watch:dentist",
-      "watch:covid",
+    expect(buttons).toEqual([
+      { text: "Skin cancer screening", action: "watch:skin" },
+      { text: "COVID-19 vaccination", action: "watch:covid" },
     ]);
     expect(redis.values.size).toBe(0);
   });
@@ -162,7 +198,7 @@ describe("choosing a service in /watch", () => {
   });
 
   it("links to Doctolib when the service has no practices yet", async () => {
-    const { commands, watchService } = setup({ hasPractices: () => false });
+    const { commands, watchService } = setup({ countPractices: () => 0 });
 
     const { text } = await commands.startWatch(chatId, "dentist");
 
@@ -214,5 +250,28 @@ describe("/stop", () => {
       "I've stopped checking for you, but I couldn't delete your check-up answers. Please send /stop again later."
     );
     expect(await watchService.getWatches()).toEqual([]);
+  });
+});
+
+describe("/trends", () => {
+  it("shows the stored trends with a search for each vaccination", async () => {
+    const trends: Trends = {
+      viruses: [{ virusId: "covid", trend: "rising", measuredOn: "2026-12-06" }],
+    };
+    const { commands, redis } = setup({ trends });
+
+    const { text, buttons } = await commands.trends();
+
+    expect(text).toContain("• COVID-19: ↗ rising");
+    expect(buttons).toEqual([{ text: "🔎 Find a COVID-19 vaccination", action: "termin:covid" }]);
+    expect(redis.values.size).toBe(0);
+  });
+
+  it("says when there are no trends yet", async () => {
+    const { commands } = setup();
+
+    expect(await commands.trends()).toEqual({
+      text: "I don't have the virus trends yet. Please try again later.",
+    });
   });
 });

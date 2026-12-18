@@ -78,11 +78,12 @@ describe("searchAppointments", () => {
     expect(searchSlots).toHaveBeenCalledTimes(1);
   });
 
-  it("knows which services have practices", () => {
-    const service = createAppointmentService({ practices: [practice(1, "skin")] });
+  it("counts each service's practices", () => {
+    const practices = [practice(1, "skin"), practice(2, "skin")];
+    const service = createAppointmentService({ practices });
 
-    expect(service.hasPractices("skin")).toBe(true);
-    expect(service.hasPractices("dentist")).toBe(false);
+    expect(service.countPractices("skin")).toBe(2);
+    expect(service.countPractices("dentist")).toBe(0);
   });
 
   it("skips days without slots", async () => {
