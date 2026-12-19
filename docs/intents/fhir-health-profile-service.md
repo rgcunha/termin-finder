@@ -21,6 +21,13 @@ A new version of the health profile service that:
 - captures the whole International Patient Summary (IPS) as FHIR data, so that many future use cases can be built on it,
 - doesn't depend on any one use case, Termin Finder included. Check-ups and reminders are part of it only where an IPS resource fits them. If none does, they stay out.
 
+Decided on 2026-12-20, for auditability:
+
+- Each IPS document is kept exactly as received, never changed or merged with another. That way every fact keeps its source and the moment it was stated.
+- The latest document for a patient is their current profile; the earlier ones are its history.
+- The calling app says which patient a document belongs to, using an ID it chooses, as with the Kotlin service. The service doesn't match people across documents by name or birth date.
+- Merging documents into one current set of resources (reconciliation) and matching patients come later, each in its own intent, when a use case needs them.
+
 It is done when an IPS document, such as the examples published with the IPS implementation guide, can be stored and read back as the same FHIR resources.
 
 The steps after this one, each in its own intent:
