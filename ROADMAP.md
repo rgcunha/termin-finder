@@ -35,9 +35,26 @@ Intent: docs/intents/virus-trends.md
 | V01 | `/trends`: the COVID-19, flu and RSV trends in Berlin's wastewater from the RKI's open AMELAG data (rising, falling or steady, with the week and the source), fetched at most once a day and kept in Redis. Each virus has a button into its vaccination search: COVID-19 shows slots, flu and RSV are new `/termin` services with a Doctolib link and a coverage note | lean    | —          |        |
 | V02 | A weekly trend message for users who ask for it, which they can end with `/stop`                                                                                                                                                                                                                                                                                       | lean    | V01        |        |
 
+## M3 FHIR health profile
+
+A headless health profile service in TypeScript on Bun that stores the whole International Patient Summary (IPS 2.0.1, FHIR R4) natively, rejects documents that don't conform to the IPS profiles, and doesn't depend on any use case. It runs next to the Kotlin service, which stays unchanged. Reached when an IPS example can be stored, read back as the same FHIR resources and deleted, with the local Docker Compose setup. Timebox: 1–2 days, a wish.
+
+### Phase 3.1 IPS store
+
+Intent: docs/intents/fhir-health-profile-service.md
+
+| Key | Spec                                                                                                                                                                                                                                                                                                                                                                                                          | Profile | Depends on | Status |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------- | ------ |
+| H01 | IPS validation as a module with tests, no server yet: the IPS 2.0.1 profiles loaded into Medplum's validator ([ADR 0003](docs/adr/0003-build-the-fhir-health-profile-service-on-bun.md)). The IPS examples pass; copies with a missing required section, a broken slice or a wrong fixed value fail with an `OperationOutcome`. If Medplum's validator can't do this, we write our own. Its first user is H03 | lean    | —          |        |
+| H02 | The headless Bun service: framework (proposed in the plan, the owner chooses), health check, authentication for calling apps, logs without health data, errors as `OperationOutcome`, Docker Compose and CI                                                                                                                                                                                                   | lean    | —          |        |
+| H03 | Store and read IPS: a valid IPS `Bundle` stored in Postgres in one transaction, or rejected with the validator's reasons; resources and the whole document read back; resources found by patient; a patient deleted with everything about them                                                                                                                                                                | lean    | H01, H02   |        |
+
+H01 goes first: it decides whether we write our own validator. H01 and H02 don't depend on each other.
+
 ## Change log
 
 - 2026-12-17: roadmap created from `docs/intents/preventive-checkups.md`. All stubs are `lean` although they touch product rules and health data: the user's call, because of the half-day timebox and test-only data.
 - 2026-12-17: P02 becomes a health profile service that doesn't depend on Telegram. Same scope; use by other apps and FHIR are listed under "Later" in the intent.
 - 2026-12-18: P05 added, a follow-up to P04: reminders before the date, so that an appointment can be booked for the day it's covered again. `lean`, like the rest of the phase.
 - 2026-12-18: M2 Virus trends added from `docs/intents/virus-trends.md`. V01 covers COVID-19, flu and RSV in one stub: the RKI publishes them in the same data, so each extra virus costs a line, not an integration. V01 and V02 are `lean`: the intent fixes the wording rules (no medical advice).
+- 2026-12-19: M3 FHIR health profile added from `docs/intents/fhir-health-profile-service.md` (an Epic: about 10 tasks in 3 areas). All stubs `lean`, like M1: test data only, and hardening for real patient data gets its own intent. H01 first, because it decides whether we write our own validator.
