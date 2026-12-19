@@ -72,7 +72,11 @@ Out of scope for this intent: building it would take well past 1–2 days, so it
 
 ## Research: existing projects
 
-No open-source project found does exactly this: a small, patient-centred FHIR server in TypeScript, built around IPS and independent of its use cases. The nearest (searched 2026-12-19):
+No open-source project found does exactly this: a patient-centred FHIR service in TypeScript, built around IPS, holding the person's own data for several consumer apps. The personal health records below are apps for one user; the consumer data platforms are shared backends, but closed, paid and fed by providers. This service sits between them.
+
+### FHIR servers: the technical layer
+
+Comparisons for how storage, search and validation work, not for the product (searched 2026-12-19):
 
 | Project                                                                                              | What it is                                                                                                                        | Relevance                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,6 +86,27 @@ No open-source project found does exactly this: a small, patient-centred FHIR se
 | [IPS reference server](https://international-patient-summary.net/ips-reference-server/)              | Implements `$summary` to generate IPS documents                                                                                   | Shows the expected behaviour, not a base to build on                                                                                                                                                                                                                    |
 | [YourPHR](https://github.com/jwilleke/yourphr)                                                       | A self-hosted app for viewing your own records, importing FHIR R4 bundles                                                         | A user-facing app, not a service                                                                                                                                                                                                                                        |
 | [HL7 Personal Health Records IG](https://build.fhir.org/ig/HL7/personal-health-record-format-ig/en/) | A guide (still in ballot) to formats for importing and exporting personal health data                                             | Worth reading when designing import and export                                                                                                                                                                                                                          |
+
+### Personal health records and consumer data platforms: the product
+
+Searched 2026-12-20:
+
+| Project                                                        | What it is                                                                           | Like us                                                                                         | Unlike us                                                                                                                                                                                                                 |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Fasten OnPrem](https://github.com/fastenhealth/fasten-onprem) | Self-hosted personal and family health record; Go and TypeScript, GPL-3.0            | Stores FHIR; data comes in as uploaded FHIR bundles or manual entry, close to "upload your IPS" | An app with its own UI for one household, not a service for many apps; connecting to providers is only in its paid product. Its fork [YourPHR](https://github.com/jwilleke/yourphr) says upstream development has stalled |
+| [Mere Medical](https://github.com/cfu288/mere-medical)         | Personal health record, local-first and self-hosted; TypeScript, MIT                 | Data kept with the user, like the "keep it on your device" choice                               | An app, not a service; collects data from US patient portals; its SMART app listing says FHIR DSTU2; pre-release                                                                                                          |
+| Flexpa, b.well, 1upHealth                                      | Commercial US APIs that give consumer apps a patient's data with their consent       | The closest role: one backend for many consumer apps, on data the patient allows                | Paid, closed source, US only; data comes from insurers and providers, not from the user                                                                                                                                   |
+| [Metriport](https://github.com/metriport/metriport)            | FHIR-native health data API; TypeScript, AGPLv3 according to a third-party directory | TypeScript and FHIR-native                                                                      | For organisations, not consumers: pulls records from US hospital networks                                                                                                                                                 |
+
+Fasten is GPL-3.0 and Metriport reportedly AGPLv3: they're fine to study, but copying their code would bring those licences into the service, against "ours to extend".
+
+### Standards and initiatives
+
+- **European Health Data Space:** in force since March 2025. It gives citizens a right to access their health data and names the patient summary as a priority category. HL7 Europe's draft [EU Health Data API](https://hl7.eu/fhir/health-data-api/en/priority-area-eps.html) serves the European patient summary, aligned with IPS, as a FHIR document and through `$summary`, the operation H05 plans.
+- **Germany's ePA:** FHIR-based and, since 2025, created by default for people with public insurance ([gesund.bund.de](https://gesund.bund.de/en/die-elektronische-patientenakte)). No source found confirms an IPS download for users today; if one comes, it's a natural source for the client app.
+- **Kill the Clipboard** (US, CMS): patient intake with SMART Health Links and patient summaries, with an open-source TypeScript toolkit for links and cards ([Vinta Software](https://www.vintasoftware.com/blog/kill-the-clipboard-paperless-intake)). Useful for the SMART Health Link intent.
+
+### Validation in TypeScript
 
 Validating against profiles is the weakest part of the TypeScript ecosystem. HL7's reference validator is Java. The npm validators that claim profile support (`@iguhealth/fhir-validation`, `@records-fhir/validator` and a few others) are all 0.x, and none says it supports IPS. The plan has to pick one and prove it with the IPS examples, or run the HL7 validator next to the service.
 
