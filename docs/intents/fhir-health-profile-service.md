@@ -4,8 +4,8 @@
 - **Owner:** Ruben Cunha
 - **Timebox:** 1–2 days (a wish, not a deadline: the sooner the better)
 - **Profile:**
-- **Changes:** H01, H02, H03
-- **Size:** Epic: ROADMAP.md phase 3.1 IPS store
+- **Changes:** H01, H02, H03, H04, H05
+- **Size:** Epic: ROADMAP.md phase 3.1 Patient-centred FHIR server
 
 ## Problem
 
@@ -13,33 +13,37 @@ The health profile service ([ADR 0002](../adr/0002-kotlin-health-profile-service
 
 The service is also the only Kotlin code in a TypeScript and Bun repository, with its own build, toolchain and Java runtime.
 
+The longer-term aim: people create their own health record as IPS FHIR resources, in a client app the owner will build later. They decide whether the bundle stays on their device or is uploaded to a health profile service like this one. Once their data is in the service, several consumer-facing apps, Termin Finder among them, can build use cases on it.
+
 ## Proposed outcome
 
-A new version of the health profile service that:
+A patient-centred FHIR server, a new version of the health profile service, for consumer-facing apps:
 
-- supports FHIR resources only, natively: the resources are what it stores and serves, not a mapping on top of another model,
-- captures the whole International Patient Summary (IPS) as FHIR data, so that many future use cases can be built on it,
-- doesn't depend on any one use case, Termin Finder included. Check-ups and reminders are part of it only where an IPS resource fits them. If none does, they stay out.
+- It stores FHIR R4 resources natively: the resources are what it stores and serves, not a mapping on top of another model.
+- It holds the patient and their health information: the resources the International Patient Summary (IPS) covers, and what they refer to. Clinical workflow, billing and administration stay out: consumer apps have no use for them.
+- Data comes in two ways: resources created directly through the FHIR API, or an IPS document imported and split into its resources.
+- Data goes out the same two ways: resources read and searched through the FHIR API, or an IPS generated for a patient (`$summary`).
+- It doesn't depend on any one use case, Termin Finder included. Check-ups and reminders are part of it only where a FHIR resource in scope fits them. If none does, they stay out.
 
-Decided on 2026-12-20, for auditability:
+Decided on 2026-12-20:
 
-- Each IPS document is kept exactly as received, never changed or merged with another. That way every fact keeps its source and the moment it was stated.
-- The latest document for a patient is their current profile; the earlier ones are its history.
-- The calling app says which patient a document belongs to, using an ID it chooses, as with the Kotlin service. The service doesn't match people across documents by name or birth date.
-- Merging documents into one current set of resources (reconciliation) and matching patients come later, each in its own intent, when a use case needs them.
+- Each imported IPS document is also kept exactly as received, never changed. It's the audit trail: every resource it brought in can be traced back to it, with its source and the moment it was stated.
+- The calling app says which patient data belongs to, with an identifier it chooses (`system|value`, one system per app); the service keeps its own patient ID behind it. The service doesn't match people across apps or documents by name or birth date.
+- A second import doesn't merge with the first: deciding whether two allergies are the same (reconciliation) comes later, in its own intent, as does patient matching.
 
-It is done when an IPS document, such as the examples published with the IPS implementation guide, can be stored and read back as the same FHIR resources.
+It is done when an IPS example from the implementation guide can be imported, its resources read and searched, a resource created directly, an IPS generated for the patient, and the patient deleted with everything about them.
 
 The steps after this one, each in its own intent:
 
 1. Connect Termin Finder to the new service.
 2. Plan how to retire the Kotlin service.
-3. Create a patient profile from a SMART Health Link.
+3. Receive a patient's data through a SMART Health Link.
+4. A client app where people create their own IPS, and keep it on their device or upload it.
 
 ## Affected users and systems
 
 - The new service, in this repository, next to `health-profile-service/`, which keeps running unchanged.
-- Its users are other apps, not people directly. Termin Finder becomes one of them later.
+- Its direct users are consumer-facing apps, such as Termin Finder later. Behind them are the people whose data it is: later, they decide what is stored and which app may see it.
 - Not affected for now: the bot, the Kotlin service, `/checkups` and reminders.
 
 ## Constraints
@@ -49,7 +53,7 @@ The steps after this one, each in its own intent:
 - Ours to extend: the owner can extend the service as far as needed, without waiting on another project or working around its extension points.
 - Stack: TypeScript with a modern toolchain and Bun, like the bot. The server framework and libraries are proposed in the plan, and the owner decides on them.
 - Standards: FHIR R4 (4.0.1) and IPS 2.0.1 (STU 2), the latest published IPS, which is built on R4. FHIR R5 is newer, but IPS isn't defined on it.
-- Validation: every IPS document is checked against the IPS 2.0.1 profiles before it's stored. One that doesn't conform is rejected with the reasons, not stored in part.
+- Validation: every resource and every imported IPS document is checked against the IPS 2.0.1 profiles before it's stored. One that doesn't conform is rejected with the reasons; an import is never stored in part.
 - Data: test data only for now. The design must not rule out real patient data later (see "Hardening for real patient data").
 - Health data, wherever it comes from: the service never writes patient identifiers or clinical data to its logs or error messages (as `AGENTS.md` requires of the current service).
 - Only apps that are allowed in can read or write data. The Kotlin service already authenticates its callers; the new one shouldn't be weaker. Which app may see which patient is decided by a later use case.
@@ -68,7 +72,7 @@ Out of scope for this intent: building it would take well past 1–2 days, so it
 
 ## Research: existing projects
 
-No open-source project found does exactly this: a small TypeScript service that stores whole IPS documents natively and is independent of its use cases. The nearest (searched 2026-12-19):
+No open-source project found does exactly this: a small, patient-centred FHIR server in TypeScript, built around IPS and independent of its use cases. The nearest (searched 2026-12-19):
 
 | Project                                                                                              | What it is                                                                                                                        | Relevance                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
