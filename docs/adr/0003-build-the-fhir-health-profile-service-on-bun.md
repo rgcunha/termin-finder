@@ -1,6 +1,6 @@
 # 0003. Build the FHIR health profile service on Bun, reusing Medplum's libraries
 
-- **Status:** Accepted
+- **Status:** Superseded by [0004](0004-validate-fhir-with-our-own-profile-driven-validator.md)
 - **Date:** 2026-12-19
 - **Related:** intent `docs/intents/fhir-health-profile-service.md`, [ADR 0002](0002-kotlin-health-profile-service.md)
 
