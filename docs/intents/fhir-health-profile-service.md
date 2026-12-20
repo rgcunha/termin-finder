@@ -4,7 +4,7 @@
 - **Owner:** Ruben Cunha
 - **Timebox:** 1–2 days (a wish, not a deadline: the sooner the better)
 - **Profile:**
-- **Changes:** H01, H02, H03, H04, H05
+- **Changes:** H01 (docs/specs/006-ips-validation), H02, H03, H04, H05
 - **Size:** Epic: ROADMAP.md phase 3.1 Patient-centred FHIR server
 
 ## Problem
@@ -112,6 +112,6 @@ Validating against profiles is the weakest part of the TypeScript ecosystem. HL7
 
 ## Open questions
 
-1. ~~Which validator?~~ Decided in [ADR 0003](../adr/0003-build-the-fhir-health-profile-service-on-bun.md): Medplum's, and our own if it fails the IPS examples.
-2. Terminology: IPS binds codes to SNOMED CT, LOINC and others. Does validation check that codes exist (which needs a terminology server), or only their structure at first?
+1. ~~Which validator?~~ Decided in [ADR 0004](../adr/0004-validate-fhir-with-our-own-profile-driven-validator.md): our own, driven by the profiles. Medplum's failed the IPS examples.
+2. ~~Terminology?~~ Decided in plan 006: required bindings to value sets the packages can expand are checked; codes from SNOMED CT, LOINC and UCUM aren't checked for existence until a terminology server is added.
 3. ~~Build or adopt?~~ Decided in [ADR 0003](../adr/0003-build-the-fhir-health-profile-service-on-bun.md): build on Bun, reusing Medplum's libraries.
